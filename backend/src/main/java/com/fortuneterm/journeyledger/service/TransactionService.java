@@ -8,10 +8,13 @@ import org.springframework.stereotype.Service;
 import com.fortuneterm.journeyledger.dto.CategorySummaryResponse;
 import com.fortuneterm.journeyledger.dto.CreateTransactionRequest;
 import com.fortuneterm.journeyledger.dto.TransactionResponse;
+import com.fortuneterm.journeyledger.dto.TransactionSplitResponse;
 import com.fortuneterm.journeyledger.dto.UpdateTransactionRequest;
 import com.fortuneterm.journeyledger.entity.Journey;
 import com.fortuneterm.journeyledger.entity.Transaction;
+import com.fortuneterm.journeyledger.entity.TransactionSplit;
 import com.fortuneterm.journeyledger.entity.User;
+import com.fortuneterm.journeyledger.enums.SplitType;
 import com.fortuneterm.journeyledger.enums.TransactionCategory;
 import com.fortuneterm.journeyledger.exception.JourneyIdNotFoundException;
 import com.fortuneterm.journeyledger.exception.TransactionNotFoundException;
@@ -24,15 +27,18 @@ import lombok.RequiredArgsConstructor;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
+
+import org.springframework.transaction.annotation.Transactional; //Avoid error while reading LAZY relationship as splits
 
 @Service
 @RequiredArgsConstructor
+@Transactional 
 public class TransactionService {
     private final UserRepository userRepository;
     private final JourneyRepository journeyRepository;
     private final TransactionRepository transactionRepository;
     private final JourneyShareService journeyShareService;
+    private final TransactionSplitService transactionSplitService;
 
     public TransactionResponse createTransaction(Long id, CreateTransactionRequest req, Authentication authentication) {
         String email = authentication.getName();
@@ -44,6 +50,7 @@ public class TransactionService {
 
         Transaction transaction = new Transaction();
         transaction.setJourney(journey);
+        transaction.setCreatedBy(user);
         transaction.setAmount(req.getAmount());
         transaction.setDescription(req.getDescription());
         transaction.setCurrency(req.getCurrency());
@@ -51,18 +58,16 @@ public class TransactionService {
         transaction.setTransactionDate(req.getTransactionDate());
         transaction.setCategory(req.getCategory());
 
-        Transaction savedTrans = transactionRepository.save(transaction);
+        transactionSplitService.applySplitConfiguration(transaction,
+                                                        req.getPaidByUserId(),
+                                                        req.getSplitType(),
+                                                        req.getSplits(),
+                                                        user
+        );
 
-        TransactionResponse res = new TransactionResponse();
-        res.setId(savedTrans.getId());
-        res.setAmount(savedTrans.getAmount());
-        res.setDescription(savedTrans.getDescription());
-        res.setCurrency(savedTrans.getCurrency());
-        res.setType(savedTrans.getType());
-        res.setTransactionDate(savedTrans.getTransactionDate());
-        res.setCategory(savedTrans.getCategory());
+        Transaction savedTransaction = transactionRepository.save(transaction);
 
-        return res;
+        return toResponse(savedTransaction);
     }
 
     public List<TransactionResponse> getTransactionByJourney(Long id, Authentication authentication) {
@@ -74,22 +79,8 @@ public class TransactionService {
         journeyShareService.validateReadAccess(journey, user);
 
         List<Transaction> transactions = transactionRepository.findByJourney(journey);
-        
-        List<TransactionResponse> responses = new ArrayList<>();
 
-        for (Transaction transaction : transactions) {
-            TransactionResponse res = new TransactionResponse();
-            res.setId(transaction.getId());
-            res.setAmount(transaction.getAmount());
-            res.setDescription(transaction.getDescription());
-            res.setCurrency(transaction.getCurrency());
-            res.setType(transaction.getType());
-            res.setTransactionDate(transaction.getTransactionDate());
-            res.setCategory(transaction.getCategory());
-
-            responses.add(res);
-        }
-        return responses;
+        return transactions.stream().map(this::toResponse).toList();
     }
 
     public TransactionResponse getTransactionById(Long journeyId, Long transactionId, Authentication authentication) {
@@ -102,16 +93,7 @@ public class TransactionService {
 
         Transaction transaction = transactionRepository.findByIdAndJourney(transactionId, journey).orElseThrow(() -> new TransactionNotFoundException("Transaction not found"));
 
-        TransactionResponse res = new TransactionResponse();
-        res.setId(transaction.getId());
-        res.setAmount(transaction.getAmount());
-        res.setDescription(transaction.getDescription());
-        res.setCurrency(transaction.getCurrency());
-        res.setType(transaction.getType());
-        res.setTransactionDate(transaction.getTransactionDate());
-        res.setCategory(transaction.getCategory());
-
-        return res;
+        return toResponse(transaction);
     }
 
     public TransactionResponse updateTransaction(Long journeyId, Long transactionId, Authentication authentication, UpdateTransactionRequest req) {
@@ -131,18 +113,17 @@ public class TransactionService {
         transaction.setTransactionDate(req.getTransactionDate());
         transaction.setCategory(req.getCategory());
 
+        transactionSplitService.applySplitConfiguration(
+                                                        transaction,
+                                                        req.getPaidByUserId(),
+                                                        req.getSplitType(),
+                                                        req.getSplits(),
+                                                        user
+        );
+
         Transaction savedTransaction = transactionRepository.save(transaction);
 
-        TransactionResponse res = new TransactionResponse();
-        res.setId(savedTransaction.getId());
-        res.setAmount(savedTransaction.getAmount());
-        res.setDescription(savedTransaction.getDescription());
-        res.setCurrency(savedTransaction.getCurrency());
-        res.setType(savedTransaction.getType());
-        res.setTransactionDate(savedTransaction.getTransactionDate());
-        res.setCategory(savedTransaction.getCategory());
-
-        return res;
+        return toResponse(savedTransaction);
     }
 
     public void deleteTransaction(Long journeyId, Long transactionId, Authentication authentication) {
@@ -187,5 +168,57 @@ public class TransactionService {
 
                     return new CategorySummaryResponse(category, categoryTotal, percentage);
                 }).toList();
+    }
+
+    private TransactionResponse toResponse(Transaction transaction) {
+        TransactionResponse response = new TransactionResponse();
+
+        response.setId(transaction.getId());
+        response.setAmount(transaction.getAmount());
+        response.setDescription(transaction.getDescription());
+        response.setCurrency(transaction.getCurrency());
+        response.setType(transaction.getType());
+        response.setTransactionDate(transaction.getTransactionDate());
+        response.setCategory(transaction.getCategory());
+
+        User createdBy = transaction.getCreatedBy();
+
+        if (createdBy != null) {
+            response.setCreatedByUserId(createdBy.getId());
+            response.setCreatedByName(getFullName(createdBy));
+        }
+
+        User paidBy = transaction.getPaidBy();
+
+        if (paidBy != null) {
+            response.setPaidByUserId(paidBy.getId());
+            response.setPaidByName(getFullName(paidBy));
+        }
+
+        response.setSplitType(transaction.getSplitType() == null ? SplitType.NONE : transaction.getSplitType());
+
+        List<TransactionSplitResponse> splitResponses = transaction.getSplits().stream().map(this::toSplitResponse).toList();
+
+        response.setSplits(splitResponses);
+
+        return response;
+    }
+
+    private TransactionSplitResponse toSplitResponse(TransactionSplit split) {
+        TransactionSplitResponse response = new TransactionSplitResponse();
+
+        User user = split.getUser();
+
+        response.setUserId(user.getId());
+        response.setFirstName(user.getFirstName());
+        response.setLastName(user.getLastName());
+        response.setEmail(user.getEmail());
+        response.setShareAmount(split.getShareAmount());
+
+        return response;
+    }
+
+    private String getFullName(User user) {
+        return (user.getFirstName() + " " + user.getLastName()).trim();
     }
 }
