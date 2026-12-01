@@ -16,6 +16,8 @@ import com.fortuneterm.journeyledger.dto.CreateSettlementRequest;
 import com.fortuneterm.journeyledger.dto.SettlementResponse;
 import com.fortuneterm.journeyledger.service.JourneySettlementService;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -55,5 +57,20 @@ public class JourneySettlementController {
                         authentication
                 )
         );
+    }
+
+    @DeleteMapping("/{settlementId}")
+    public ResponseEntity<Void> deleteSettlement(
+            @PathVariable Long journeyId,
+            @PathVariable Long settlementId,
+            Authentication authentication
+    ) {
+        settlementService.deleteSettlement(
+                journeyId,
+                settlementId,
+                authentication
+        );
+
+        return ResponseEntity.noContent().build();
     }
 }

@@ -23,6 +23,9 @@ import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
+import com.fortuneterm.journeyledger.exception.InvalidCredentialsException;
+import com.fortuneterm.journeyledger.exception.SettlementNotFoundException;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -243,5 +246,44 @@ public class JourneySettlementService {
                 + " "
                 + user.getLastName()
         ).trim();
+    }
+
+    @Transactional
+    public void deleteSettlement(
+            Long journeyId,
+            Long settlementId,
+            Authentication authentication
+    ) {
+        User currentUser = getCurrentUser(authentication);
+        Journey journey = getJourney(journeyId);
+
+        journeyShareService.validateEditAccess(
+                journey,
+                currentUser
+        );
+
+        JourneySettlement settlement = settlementRepository
+                .findByIdAndJourney(settlementId, journey)
+                .orElseThrow(() ->
+                        new SettlementNotFoundException(
+                                "Settlement not found"
+                        ));
+
+        boolean isJourneyOwner = journey.getUser()
+                .getId()
+                .equals(currentUser.getId());
+
+        boolean isSettlementCreator = settlement
+                .getCreatedBy()
+                .getId()
+                .equals(currentUser.getId());
+
+        if (!isJourneyOwner && !isSettlementCreator) {
+            throw new InvalidCredentialsException(
+                    "Only the journey owner or settlement creator can delete this settlement"
+            );
+        }
+
+        settlementRepository.delete(settlement);
     }
 }

@@ -34,6 +34,11 @@ import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import com.fortuneterm.journeyledger.exception.SettlementNotFoundException;
+
 @ExtendWith(MockitoExtension.class)
 class JourneySettlementServiceTest {
 
@@ -336,5 +341,113 @@ class JourneySettlementServiceTest {
                 + " "
                 + user.getLastName()
         ).trim();
+    }
+
+    @Test
+    void deleteSettlement_shouldAllowJourneyOwner() {
+        JourneySettlement settlement = createSettlementEntity(
+                debtor
+        );
+
+        when(settlementRepository.findByIdAndJourney(
+                1L,
+                journey
+        )).thenReturn(Optional.of(settlement));
+
+        settlementService.deleteSettlement(
+                10L,
+                1L,
+                authentication
+        );
+
+        verify(settlementRepository).delete(settlement);
+    }
+
+    @Test
+    void deleteSettlement_shouldAllowSettlementCreator() {
+        journey.setUser(debtor);
+
+        JourneySettlement settlement = createSettlementEntity(
+                owner
+        );
+
+        when(settlementRepository.findByIdAndJourney(
+                1L,
+                journey
+        )).thenReturn(Optional.of(settlement));
+
+        settlementService.deleteSettlement(
+                10L,
+                1L,
+                authentication
+        );
+
+        verify(settlementRepository).delete(settlement);
+    }
+
+    @Test
+    void deleteSettlement_shouldRejectUnrelatedEditor() {
+        User anotherOwner = createUser(
+                3L,
+                "Another",
+                "Owner",
+                "another@example.com"
+        );
+
+        journey.setUser(anotherOwner);
+
+        JourneySettlement settlement = createSettlementEntity(
+                debtor
+        );
+
+        when(settlementRepository.findByIdAndJourney(
+                1L,
+                journey
+        )).thenReturn(Optional.of(settlement));
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> settlementService.deleteSettlement(
+                        10L,
+                        1L,
+                        authentication
+                )
+        );
+
+        verify(settlementRepository, never())
+                .delete(settlement);
+    }
+
+    @Test
+    void deleteSettlement_shouldRejectMissingSettlement() {
+        when(settlementRepository.findByIdAndJourney(
+                999L,
+                journey
+        )).thenReturn(Optional.empty());
+
+        assertThrows(
+                SettlementNotFoundException.class,
+                () -> settlementService.deleteSettlement(
+                        10L,
+                        999L,
+                        authentication
+                )
+        );
+    }
+
+    private JourneySettlement createSettlementEntity(
+        User createdBy
+    ) {
+        JourneySettlement settlement = new JourneySettlement();
+
+        settlement.setId(1L);
+        settlement.setJourney(journey);
+        settlement.setFromUser(debtor);
+        settlement.setToUser(owner);
+        settlement.setAmount(new BigDecimal("100000.00"));
+        settlement.setCurrency(Currency.VND);
+        settlement.setCreatedBy(createdBy);
+
+        return settlement;
     }
 }
