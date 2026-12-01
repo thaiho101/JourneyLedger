@@ -34,6 +34,9 @@ import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.TransactionRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
+import com.fortuneterm.journeyledger.entity.JourneySettlement;
+import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
+
 @ExtendWith(MockitoExtension.class)
 class JourneyBalanceServiceTest {
 
@@ -54,6 +57,9 @@ class JourneyBalanceServiceTest {
 
     @InjectMocks
     private JourneyBalanceService journeyBalanceService;
+
+    @Mock
+    private JourneySettlementRepository journeySettlementRepository;
 
     private Journey journey;
     private User owner;
@@ -287,5 +293,50 @@ class JourneyBalanceServiceTest {
         user.setEmail(email);
 
         return user;
+    }
+
+    @Test
+    void getJourneyBalance_shouldReduceDebtAfterSettlement() {
+        Transaction transaction = createTransaction(
+                owner,
+                new BigDecimal("60.00"),
+                TransactionType.EXPENSE,
+                SplitType.EQUAL
+        );
+
+        addSplit(transaction, owner, "30.00");
+        addSplit(transaction, user2, "30.00");
+
+        JourneySettlement settlement = new JourneySettlement();
+        settlement.setJourney(journey);
+        settlement.setFromUser(user2);
+        settlement.setToUser(owner);
+        settlement.setAmount(new BigDecimal("20.00"));
+        settlement.setCurrency(Currency.USD);
+        settlement.setCreatedBy(owner);
+
+        when(transactionRepository.findByJourney(journey))
+                .thenReturn(List.of(transaction));
+
+        when(journeySettlementRepository.findByJourney(journey))
+                .thenReturn(List.of(settlement));
+
+        JourneyBalanceResponse response =
+                journeyBalanceService.getJourneyBalance(
+                        10L,
+                        authentication
+                );
+
+        assertEquals(1, response.getDebts().size());
+
+        DebtResponse debt = response.getDebts().get(0);
+
+        assertEquals(user2.getId(), debt.getFromUserId());
+        assertEquals(owner.getId(), debt.getToUserId());
+        assertEquals(
+                new BigDecimal("10.00"),
+                debt.getAmount()
+        );
+        assertEquals(Currency.USD, debt.getCurrency());
     }
 }

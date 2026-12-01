@@ -27,6 +27,9 @@ import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.TransactionRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
+import com.fortuneterm.journeyledger.entity.JourneySettlement;
+import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -37,6 +40,7 @@ public class JourneyBalanceService {
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
     private final JourneyShareService journeyShareService;
+    private final JourneySettlementRepository journeySettlementRepository;
 
     @Transactional(readOnly = true)
     public JourneyBalanceResponse getJourneyBalance(
@@ -71,6 +75,17 @@ public class JourneyBalanceService {
         for (Transaction transaction : transactions) {
             includeTransaction(
                     transaction,
+                    balancesByCurrency,
+                    usersById
+            );
+        }
+
+        List<JourneySettlement> settlements =
+        journeySettlementRepository.findByJourney(journey);
+
+        for (JourneySettlement settlement : settlements) {
+            includeSettlement(
+                    settlement,
                     balancesByCurrency,
                     usersById
             );
@@ -135,6 +150,37 @@ public class JourneyBalanceService {
                     BigDecimal::add
             );
         }
+    }
+
+    private void includeSettlement(
+        JourneySettlement settlement,
+        Map<Currency, Map<Long, BigDecimal>> balancesByCurrency,
+        Map<Long, User> usersById
+    ) {
+        User fromUser = settlement.getFromUser();
+        User toUser = settlement.getToUser();
+        Currency currency = settlement.getCurrency();
+
+        usersById.put(fromUser.getId(), fromUser);
+        usersById.put(toUser.getId(), toUser);
+
+        Map<Long, BigDecimal> balances =
+                balancesByCurrency.computeIfAbsent(
+                        currency,
+                        ignored -> new HashMap<>()
+                );
+
+        balances.merge(
+                fromUser.getId(),
+                settlement.getAmount(),
+                BigDecimal::add
+        );
+
+        balances.merge(
+                toUser.getId(),
+                settlement.getAmount().negate(),
+                BigDecimal::add
+        );
     }
 
     private List<DebtResponse> createDebts(

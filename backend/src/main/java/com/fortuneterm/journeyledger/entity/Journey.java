@@ -9,6 +9,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+
+import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -58,4 +60,12 @@ public class Journey {
     @OneToMany(mappedBy = "journey", cascade = CascadeType.REMOVE, orphanRemoval = true)
     @JsonIgnore
     private List<Transaction> transactions;
+
+    @OneToMany(
+    mappedBy = "journey",
+    cascade = CascadeType.REMOVE,
+    orphanRemoval = true
+    )
+    @JsonIgnore
+    private List<JourneySettlement> settlements = new ArrayList<>();
 }
