@@ -6,7 +6,8 @@
     background-color: transparent;
 }
 
-.section-title, .summary-title {
+.section-title,
+.summary-title {
     color: #334155;
     font-weight: 600;
     font-size: 23px;
@@ -21,11 +22,11 @@
 }
 
 .summary-card {
-  display: flex;
-  justify-content: space-between;
-  flex-direction: column;
-  gap: 16px;
-  margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 10px;
 }
 
 .summary-content {
@@ -34,13 +35,13 @@
 }
 
 .summary-item {
-  flex: 1;
-  background: #ffffff;
-  border-radius: 10px;
-  padding: 16px;
-  text-align: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.206);
-  transition: transform .5s;
+    flex: 1;
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.206);
+    transition: transform 0.5s;
 }
 
 .summary-item:hover {
@@ -49,28 +50,22 @@
 }
 
 .summary-label {
-  font-size: 14px;
-  color: #666;
+    font-size: 14px;
+    color: #666;
 }
 
 .summary-value {
-  font-size: 24px;
-  font-weight: bold;
-  margin-top: 8px;
+    font-size: 24px;
+    font-weight: bold;
+    margin-top: 8px;
 }
 
-.totalDeposit {
-    color: green;
-}
-
-.totalExpense {
-    color: rgb(253, 121, 73);
-}
-
+.totalDeposit,
 .deposit-color {
     color: green;
 }
 
+.totalExpense,
 .expense-color {
     color: rgb(253, 121, 73);
 }
@@ -85,40 +80,24 @@
 
 .transaction-form {
     display: flex;
-    flex-wrap: wrap; 
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: 16px;
 }
 
 .form-row {
     display: flex;
-    flex-direction: column; 
+    flex-direction: column;
     gap: 6px;
     flex: 1;
 }
 
-.form-row:nth-child(1) {
-    /* flex: .5;  */
-}
-
-.form-row:nth-child(2) {
-    flex: 1; 
-}
-
-.form-row:nth-child(3) {
-    flex: 1; 
-}
-
-.form-row:nth-child(4) {
-    flex: 1; 
-}
-
-.form-row:nth-child(5) {
-    flex: 1; 
-}
-
+.form-row:nth-child(2),
+.form-row:nth-child(3),
+.form-row:nth-child(4),
+.form-row:nth-child(5),
 .form-row:nth-child(6) {
-    flex: 1; 
+    flex: 1;
 }
 
 .currency-select {
@@ -126,7 +105,8 @@
     width: 100px;
 }
 
-.form-row input, .form-row select {
+.form-row input,
+.form-row select {
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
@@ -163,7 +143,7 @@
 }
 
 .transaction-table thead th {
-position: sticky;
+    position: sticky;
     top: 0;
     background: #f1f3f5;
     color: #343a40;
@@ -180,8 +160,6 @@ tbody tr:nth-child(odd) {
 tbody tr:nth-child(even) {
     background-color: #f8f9fa;
 }
-
-
 
 .category-summary-card {
     background: #ffffff;
@@ -205,7 +183,6 @@ tbody tr:nth-child(even) {
     align-items: center;
     justify-content: center;
     text-align: center;
-
 }
 
 .category-summary-row {
@@ -216,8 +193,6 @@ tbody tr:nth-child(even) {
     padding: 2px 0;
     border-bottom: 1px solid #eef2f7;
 }
-
-
 
 .category-amount-percentage {
     display: grid;
@@ -328,188 +303,12 @@ tbody tr:nth-child(even) {
 }
 
 .category-summary-row .category-icon {
-    transition: transform .3s;
+    transition: transform 0.3s;
 }
 
 .category-summary-row:hover .category-icon {
     transform: translateY(-5%);
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-@media (max-width: 768px) {
-    .page-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 10px;
-  }
-
-    .hide-on-mobile, .back-to-journeys-btn {
-        display: none;
-    }
-  .summary-content {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, 1fr 1fr);
-    gap: 10px;
-  }
-
-  .section-title, .summary-title {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .summary-item {
-    width: 100%;
-  }
-
-  .transaction-form {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
-    gap: 16px;
-    align-items: end;
-  }
-
-  .currency-select {
-    grid-column: span 1;
-  }
-
-  .form-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .form-row:nth-child(2) {
-    grid-column: span 3;
-  }
-
-  .form-row:nth-child(3) {
-    grid-column: span 2;
-  }
-
-  .form-row:nth-child(4) {
-    grid-column: span 2;
-  }
-
-  .form-row:nth-child(5) {
-    grid-column: span 2;
-  }
-
-  .form-row:nth-child(6) {
-    grid-column: span 2;
-  }
-
-  .transaction-form .btn-primary {
-  grid-column: 1 / -1;
-  width: 100%;
-}
-
-  .form-row label {
-    width: 100%;
-  }
-
-  .form-row input,
-  .form-row select {
-    width: 100%;
-    max-width: none;
-  }
-
-
-  .table-container {
-    overflow-x: auto;
-  }
-
-  .transaction-table {
-    min-width: 900px;
-  }
-
-  .action-buttons {
-    flex-direction: column;
-  }
-
-
-
-
-  .fixed-col-date {
-    width: 100px;      
-    min-width: 100px;
-    max-width: 160px;
-    white-space: normal; 
-    word-wrap: break-word;
-    font-size: 14px;   
-}
-
-
-.fixed-col-date input[type="datetime-local"] {
-    width: 100%;
-    padding: 6px 4px;
-    font-size: 13px;
-}
-
-    .category-summary-card {
-        grid-template-columns: 1fr 1fr;
-        display: grid;
-        column-gap: 30px;
-        margin-bottom: 10px;
-    }
-
-    .category-name {
-        display: none;
-    }
-
-    .category-summary-row {
-        grid-template-columns: 1fr 1fr;
-        gap: 5px;
-    }
-
-    .category-info {
-
-    }
-
-    .category-amount-percentage {
-        grid-template-columns: 1fr;
-        gap: 2px;
-    }
-
-    .category-amount,
-    .category-percentage {
-        text-align: right;
-    }
-
-    /*  */
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /* Expense splitting */
 
@@ -559,16 +358,487 @@ tbody tr:nth-child(even) {
     width: 100%;
 }
 
+/* Edit transaction modal */
+
+.transaction-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(3px);
+}
+
+.transaction-modal {
+    display: flex;
+    flex-direction: column;
+    width: min(760px, 100%);
+    max-height: calc(100vh - 48px);
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
+}
+
+.transaction-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 22px 24px 18px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.transaction-modal-header h2 {
+    margin: 3px 0 0;
+    color: #1e293b;
+    font-size: 25px;
+}
+
+.transaction-modal-eyebrow {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.transaction-modal-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    color: #475569;
+    background: #f1f5f9;
+    border: none;
+    border-radius: 50%;
+    font-size: 27px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.transaction-modal-close:hover {
+    color: #0f172a;
+    background: #e2e8f0;
+}
+
+.transaction-modal-body {
+    overflow-y: auto;
+    padding: 24px;
+}
+
+.edit-transaction-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.modal-form-row {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.modal-form-row-full {
+    grid-column: 1 / -1;
+}
+
+.modal-form-row label {
+    color: #334155;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.modal-form-row input,
+.modal-form-row select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.modal-form-row select:disabled {
+    color: #64748b;
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+.edit-split-section {
+    margin-top: 4px;
+    padding: 18px;
+    background: #f8fbff;
+    border: 1px solid #bfdbfe;
+    border-radius: 14px;
+}
+
+.edit-split-toggle {
+    font-size: 16px;
+}
+
+.edit-split-content {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid #dbeafe;
+}
+
+.edit-split-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.edit-participants-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 22px 0 12px;
+}
+
+.edit-participants-header h3 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 16px;
+}
+
+.edit-participants-header p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.edit-include-everyone {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    color: #1677d2;
+    background: #ffffff;
+    border: 1px solid #60a5fa;
+    border-radius: 999px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.edit-include-everyone:hover {
+    background: #eff6ff;
+}
+
+.edit-participant-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.edit-participant-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+.edit-participant-row.selected {
+    background: #f0f7ff;
+    border-color: #93c5fd;
+}
+
+.edit-participant-choice {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.edit-participant-choice input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: #1686e8;
+}
+
+.edit-participant-choice span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.edit-participant-choice strong {
+    color: #1e293b;
+    font-size: 14px;
+}
+
+.edit-participant-choice small {
+    overflow: hidden;
+    color: #64748b;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.edit-exact-amount {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+.edit-exact-amount span {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.edit-exact-amount input {
+    width: 115px;
+    box-sizing: border-box;
+    text-align: right;
+}
+
+.edit-split-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 12px 13px;
+    color: #334155;
+    background: #eaf4ff;
+    border-radius: 10px;
+}
+
+.edit-split-total strong {
+    color: #0f172a;
+}
+
+.transaction-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 17px 24px;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+}
+
+.transaction-modal-footer button {
+    min-width: 120px;
+}
+
 @media (max-width: 768px) {
+    .page-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 10px;
+    }
+
+    .hide-on-mobile,
+    .back-to-journeys-btn {
+        display: none;
+    }
+
+    .summary-content {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .section-title,
+    .summary-title {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .summary-item {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .transaction-form {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        align-items: end;
+    }
+
+    .currency-select {
+        grid-column: span 1;
+    }
+
+    .form-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .form-row:nth-child(2) {
+        grid-column: span 3;
+    }
+
+    .form-row:nth-child(3),
+    .form-row:nth-child(4),
+    .form-row:nth-child(5),
+    .form-row:nth-child(6) {
+        grid-column: span 2;
+    }
+
+    .transaction-form .btn-primary {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .form-row label {
+        width: 100%;
+    }
+
+    .form-row input,
+    .form-row select {
+        width: 100%;
+        max-width: none;
+    }
+
+    .table-container {
+        overflow-x: auto;
+    }
+
+    .transaction-table {
+        min-width: 900px;
+    }
+
+    .action-buttons {
+        flex-direction: column;
+    }
+
+    .fixed-col-date {
+        width: 100px;
+        min-width: 100px;
+        max-width: 160px;
+        white-space: normal;
+        word-wrap: break-word;
+        font-size: 14px;
+    }
+
+    .fixed-col-date input[type="datetime-local"] {
+        width: 100%;
+        padding: 6px 4px;
+        font-size: 13px;
+    }
+
+    .category-summary-card {
+        grid-template-columns: 1fr 1fr;
+        column-gap: 30px;
+        margin-bottom: 10px;
+    }
+
+    .category-name {
+        display: none;
+    }
+
+    .category-summary-row {
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+    }
+
+    .category-amount-percentage {
+        grid-template-columns: 1fr;
+        gap: 2px;
+    }
+
+    .category-amount,
+    .category-percentage {
+        text-align: right;
+    }
+
     .split-controls {
         grid-template-columns: 1fr;
     }
 
     .split-section {
+        grid-column: 1 / -1;
         padding: 14px;
     }
 
-    .split-section {
-        grid-column: 1 / -1;
+    .transaction-modal-backdrop {
+        align-items: stretch;
+        padding: 0;
+    }
+
+    .transaction-modal {
+        width: 100%;
+        max-height: 100dvh;
+        min-height: 100dvh;
+        border: none;
+        border-radius: 0;
+    }
+
+    .transaction-modal-header {
+        padding: 18px 18px 15px;
+    }
+
+    .transaction-modal-body {
+        flex: 1;
+        padding: 18px;
+    }
+
+    .edit-transaction-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .modal-form-row-full {
+        grid-column: auto;
+    }
+
+    .edit-split-section {
+        padding: 14px;
+    }
+
+    .edit-split-settings {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-participants-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .edit-participant-row {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .edit-exact-amount {
+        width: 100%;
+    }
+
+    .edit-exact-amount input {
+        flex: 1;
+        width: auto;
+    }
+
+    .edit-split-total {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .transaction-modal-footer {
+        position: sticky;
+        bottom: 0;
+        padding: 14px 18px;
+        box-shadow: 0 -8px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    .transaction-modal-footer button {
+        flex: 1;
+        min-width: 0;
     }
 }
