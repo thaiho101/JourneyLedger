@@ -48,6 +48,12 @@ function TransactionPage() {
     const [editDescription, setEditDescription] = useState("");
     const [editDepositAmount, setEditDepositAmount] = useState("");
     const [editExpenseAmount, setEditExpenseAmount] = useState("");
+    const [editingSplitConfiguration, setEditingSplitConfiguration] =
+    useState({
+        paidByUserId: null,
+        splitType: "NONE",
+        splits: [],
+    });
     
     const [defaultCurrency, setDefaultCurrency] = useState("USD");
 
@@ -285,6 +291,14 @@ function TransactionPage() {
         setEditDescription(transaction.description);
         setEditDepositAmount(deposit);
         setEditExpenseAmount(expense);
+        setEditingSplitConfiguration({
+            paidByUserId: transaction.paidByUserId,
+            splitType: transaction.splitType || "NONE",
+            splits: (transaction.splits || []).map((split) => ({
+                userId: split.userId,
+                shareAmount: split.shareAmount,
+            })),
+        });
     }
 
     async function handleSaveTransaction(transactionId) {
@@ -331,9 +345,20 @@ function TransactionPage() {
             type,
             transactionDate: editTransactionDate,
             category: editCategory,
-            paidByUserId: null,
-            splitType: "NONE",
-            splits: [],
+            paidByUserId:
+                type === "EXPENSE"
+                    ? editingSplitConfiguration.paidByUserId
+                    : null,
+
+            splitType:
+                type === "EXPENSE"
+                    ? editingSplitConfiguration.splitType
+                    : "NONE",
+
+            splits:
+                type === "EXPENSE"
+                    ? editingSplitConfiguration.splits
+                    : [],
         };
 
         const updatedTransaction = await updateTransaction(
@@ -347,10 +372,10 @@ function TransactionPage() {
 
             setEditingTransactionId(null);    
             setCategory("");
-            console.log(updatedTransaction);
             alert("✅ Changes saved successfully!")
         } catch (error) {
-            alert("❗ Error: Save transaction failed");
+            console.error("Save transaction failed:", error);
+            alert(`❗ ${error.message || "Save transaction failed"}`);
         }
     }
 
