@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createTransaction, deleteTransaction, getCategorySummary, getTransactions, updateTransaction } from "../services/transactionService";
 import { useNavigate } from "react-router-dom";
 import { getJourneyById } from "../services/journeyService";
+import { getJourneyParticipants } from "../services/journeyShareService";
 import "../styles/TransactionPage.css";
 import "../styles/Common.css";
 import AppLayout from "../components/AppLayout";
@@ -29,6 +30,7 @@ function TransactionPage() {
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
     
+    
     const navigate = useNavigate();
 
     const [currency, setCurrency] = useState("");
@@ -50,9 +52,13 @@ function TransactionPage() {
     const [defaultCurrency, setDefaultCurrency] = useState("USD");
 
     const [categorySummary, setCategorySummary] = useState([]);
+    const [participants, setParticipants] = useState([]);
 
-    console.log("journeyId:", journeyId);
-    console.log("token:", localStorage.getItem("authToken"));
+    const [paidByUserId, setPaidByUserId] = useState("");
+    const [splitType, setSplitType] = useState("NONE");
+    const [selectedParticipantIds, setSelectedParticipantIds] = useState([]);
+    const [exactSplitAmounts, setExactSplitAmounts] = useState({});
+    const [shouldSplit, setShouldSplit] = useState(false);
 
     useEffect(() => {
         const token = localStorage.getItem('authToken');
@@ -78,6 +84,9 @@ function TransactionPage() {
                 const summaryData = await getCategorySummary(journeyId);
                 setCategorySummary(summaryData);
 
+                const participantData = await getJourneyParticipants(journeyId);
+                setParticipants(participantData);
+
             } catch (error) {
                 localStorage.removeItem("authToken");
                 navigate("/login");
@@ -96,6 +105,28 @@ function TransactionPage() {
     async function handleLogout(event) {
         localStorage.removeItem('authToken');
         navigate("/login");
+    }
+
+    function toggleParticipant(userId) {
+        setSelectedParticipantIds((currentIds) => {
+            if (currentIds.includes(userId)) {
+                return currentIds.filter((id) => id !== userId);
+            }
+
+            return [...currentIds, userId];
+        });
+    }
+
+    function selectAllParticipants() {
+        setSelectedParticipantIds(
+            participants.map((participant) => participant.userId)
+        );
+    }
+
+    function clearSplitConfiguration() {
+        setSplitType("NONE");
+        setSelectedParticipantIds([]);
+        setExactSplitAmounts({});
     }
 
     async function handleCreateTransaction(event) {
@@ -125,7 +156,78 @@ function TransactionPage() {
             type = 'EXPENSE';
         }
 
-        const newTransaction = await createTransaction(journeyId, amount, description, currency, type, transactionDate, category);
+        if (type === "EXPENSE" && shouldSplit) {
+        if (paidByUserId === "") {
+            alert("❗ Please select who paid for this expense.");
+            return;
+        }
+
+        if (selectedParticipantIds.length === 0) {
+            alert("❗ Please select at least one participant.");
+            return;
+        }
+
+        if (splitType === "EXACT") {
+            const expenseCents = Math.round(
+                Number(amount) * 100
+            );
+
+            const splitCents = selectedParticipantIds.reduce(
+                (total, userId) => {
+                    const shareAmount = Number(
+                        exactSplitAmounts[userId] || 0
+                    );
+
+                    return total + Math.round(shareAmount * 100);
+                },
+                0
+            );
+
+            if (splitCents !== expenseCents) {
+                alert(
+                    "❗ Custom amounts must add up to the expense amount."
+                );
+                return;
+            }
+        }
+    }
+
+    const splits =
+        type === "EXPENSE" && shouldSplit
+            ? selectedParticipantIds.map((userId) => ({
+                userId,
+                shareAmount:
+                    splitType === "EXACT"
+                        ? Number(exactSplitAmounts[userId])
+                        : null,
+            }))
+            : [];
+
+        const transactionRequest = {
+            amount: Number(amount),
+            description,
+            currency,
+            type,
+            transactionDate,
+            category,
+
+            paidByUserId:
+                type === "EXPENSE" && shouldSplit
+                    ? Number(paidByUserId)
+                    : null,
+
+            splitType:
+                type === "EXPENSE" && shouldSplit
+                    ? splitType
+                    : "NONE",
+
+            splits,
+        };
+
+        const newTransaction = await createTransaction(
+            journeyId,
+            transactionRequest
+        );
 
         if (!newTransaction) {
             return;
@@ -142,6 +244,10 @@ function TransactionPage() {
         setDepositAmount("");
         setExpenseAmount("");
         setTransactionDate("");
+
+        setShouldSplit(false);
+        setPaidByUserId("");
+        clearSplitConfiguration();
     }
 
     async function handleDeleteTransaction(transactionId) {
@@ -218,7 +324,23 @@ function TransactionPage() {
         } 
 
         try {
-            const updatedTransaction = await updateTransaction(journeyId, transactionId, amount, editDescription, editCurrency, type, editTransactionDate, editCategory);
+            const transactionRequest = {
+            amount,
+            description: editDescription,
+            currency: editCurrency,
+            type,
+            transactionDate: editTransactionDate,
+            category: editCategory,
+            paidByUserId: null,
+            splitType: "NONE",
+            splits: [],
+        };
+
+        const updatedTransaction = await updateTransaction(
+            journeyId,
+            transactionId,
+            transactionRequest
+        );
             setTransactions(transactions.map(t => t.id === transactionId ? updatedTransaction : t));
 
             await refreshCategorySummary();
@@ -480,6 +602,149 @@ function TransactionPage() {
                         <label >Expense</label>
                         <input value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} type="number" min="0" step={0.01}/>
                     </div>
+
+                    {expenseAmount !== "" && participants.length > 1 && (
+    <div className="split-section">
+        <label className="split-toggle">
+            <input
+                type="checkbox"
+                checked={shouldSplit}
+                onChange={(event) => {
+                    const checked = event.target.checked;
+
+                    setShouldSplit(checked);
+
+                    if (checked) {
+                        setSplitType("EQUAL");
+                        selectAllParticipants();
+                    } else {
+                        setPaidByUserId("");
+                        clearSplitConfiguration();
+                    }
+                }}
+            />
+
+            <span>Split this expense with trip members</span>
+        </label>
+
+        {shouldSplit && (
+    <>
+        <div className="split-controls">
+            <div className="form-row">
+                <label>Paid by</label>
+
+                <select
+                    value={paidByUserId}
+                    onChange={(event) =>
+                        setPaidByUserId(event.target.value)
+                    }
+                >
+                    <option value="">Select payer</option>
+
+                    {participants.map((participant) => (
+                        <option
+                            key={participant.userId}
+                            value={participant.userId}
+                        >
+                            {participant.firstName}{" "}
+                            {participant.lastName}
+                        </option>
+                    ))}
+                </select>
+            </div>
+
+            <div className="form-row">
+                <label>Split method</label>
+
+                <select
+                    value={splitType}
+                    onChange={(event) => {
+                        setSplitType(event.target.value);
+                        setExactSplitAmounts({});
+                    }}
+                >
+                    <option value="EQUAL">
+                        Split equally
+                    </option>
+
+                    <option value="EXACT">
+                        Custom amounts
+                    </option>
+                </select>
+            </div>
+        </div>
+
+        <div className="split-participants">
+            <div className="split-participants-header">
+                <strong>Who shares this expense?</strong>
+
+                <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={selectAllParticipants}
+                >
+                    Include everyone
+                </button>
+            </div>
+
+            {participants.map((participant) => {
+                const selected =
+                    selectedParticipantIds.includes(
+                        participant.userId
+                    );
+
+                return (
+                    <div
+                        key={participant.userId}
+                        className="split-participant-row"
+                    >
+                        <label>
+                            <input
+                                type="checkbox"
+                                checked={selected}
+                                onChange={() =>
+                                    toggleParticipant(
+                                        participant.userId
+                                    )
+                                }
+                            />
+
+                            <span>
+                                {participant.firstName}{" "}
+                                {participant.lastName}
+                            </span>
+                        </label>
+
+                        {splitType === "EXACT" && selected && (
+                            <input
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                placeholder="Amount"
+                                value={
+                                    exactSplitAmounts[
+                                        participant.userId
+                                    ] || ""
+                                }
+                                onChange={(event) =>
+                                    setExactSplitAmounts(
+                                        (currentAmounts) => ({
+                                            ...currentAmounts,
+                                            [participant.userId]:
+                                                event.target.value,
+                                        })
+                                    )
+                                }
+                            />
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    </>
+)}
+    </div>
+)}
 
                     <button className="btn-primary" type='submit'>Add Transaction</button>
                 </form>

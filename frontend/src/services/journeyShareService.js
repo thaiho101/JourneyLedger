@@ -17,7 +17,7 @@ export async function getSharedJourneys() {
         }
     );
 
-    if (!response) {
+    if (!response.ok) {
         throw new Error("Failed to load shared journeys");
     }
 
@@ -51,7 +51,7 @@ export async function shareJourney(journeyId, email, permission) {
         }
     );
 
-    if (!response) {
+    if (!response.ok) {
         throw new Error("Failed to share journey");
     }
 
@@ -69,7 +69,7 @@ export async function updateJourneyPermission(journeyId, userId, permission) {
         }
     );
 
-    if (!response) {
+    if (!response.ok) {
         throw new Error("Failed to update permission");
     }
 
@@ -84,7 +84,23 @@ export async function removeJourneyShare(journeyId, userId) {
         }
     );
 
-    if (!response) {
+    if (!response.ok) {
         throw new Error("Failed to remove shared user");
     }
+}
+
+export async function getJourneyParticipants(journeyId) {
+    const response = await fetch(
+        `${API_BASE_URL}/api/journeys/${journeyId}/participants`,
+        {
+            method: "GET",
+            headers: getAuthHeaders(),
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error("Failed to load journey participants");
+    }
+
+    return response.json();
 }
