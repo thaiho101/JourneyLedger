@@ -19,6 +19,8 @@ import com.fortuneterm.journeyledger.exception.InvalidTransactionSplitException;
 import com.fortuneterm.journeyledger.exception.UserNotFoundException;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
+import com.fortuneterm.journeyledger.repository.TransactionSplitRepository;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -28,6 +30,7 @@ public class TransactionSplitService {
 
     private final UserRepository userRepository;
     private final JourneyShareService journeyShareService;
+    private final TransactionSplitRepository transactionSplitRepository;
 
     public void applySplitConfiguration(Transaction transaction, 
                                         Long paidByUserId, 
@@ -38,7 +41,10 @@ public class TransactionSplitService {
 
         List<TransactionSplitRequest> safeRequests = requests == null ? List.of() : requests;
 
-        transaction.getSplits().clear();
+        if (!transaction.getSplits().isEmpty()) {
+            transaction.getSplits().clear();
+            transactionSplitRepository.flush();
+        }
 
         if (transaction.getType() == TransactionType.DEPOSIT) {
             validateDeposit(splitType, safeRequests);
