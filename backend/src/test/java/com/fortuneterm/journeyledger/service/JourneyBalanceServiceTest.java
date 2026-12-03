@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.security.core.Authentication;
 
 import com.fortuneterm.journeyledger.dto.DebtResponse;
 import com.fortuneterm.journeyledger.dto.JourneyBalanceResponse;
+import com.fortuneterm.journeyledger.dto.JourneyBalanceDetailResponse;
 import com.fortuneterm.journeyledger.entity.Journey;
 import com.fortuneterm.journeyledger.entity.JourneySettlement;
 import com.fortuneterm.journeyledger.entity.Transaction;
@@ -30,6 +32,7 @@ import com.fortuneterm.journeyledger.enums.Currency;
 import com.fortuneterm.journeyledger.enums.SettlementStatus;
 import com.fortuneterm.journeyledger.enums.SplitType;
 import com.fortuneterm.journeyledger.enums.TransactionType;
+import com.fortuneterm.journeyledger.enums.TransactionCategory;
 import com.fortuneterm.journeyledger.exception.InvalidCredentialsException;
 import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
@@ -192,6 +195,47 @@ class JourneyBalanceServiceTest {
                 .getJourneyBalance(10L, authentication);
 
         assertDebt(response.getDebts().get(0), user2, owner, "22.00");
+    }
+
+    @Test
+    void getJourneyBalanceDetails_shouldReturnRelatedExpensesAndConfirmedPayments() {
+        Transaction transaction = createTransaction(
+                owner, "60.00", TransactionType.EXPENSE, SplitType.EQUAL
+        );
+        transaction.setId(58L);
+        transaction.setDescription("Haidilao Restaurant");
+        transaction.setCategory(TransactionCategory.FOOD);
+        transaction.setTransactionDate(LocalDateTime.of(2026, 12, 3, 18, 0));
+        addSplit(transaction, owner, "30.00");
+        addSplit(transaction, user2, "30.00");
+
+        JourneySettlement confirmed = createSettlement(
+                user2, owner, "5.00", SettlementStatus.CONFIRMED
+        );
+        confirmed.setId(5L);
+        confirmed.setNote("Paid by cash");
+        confirmed.setSettledAt(LocalDateTime.of(2026, 12, 3, 19, 0));
+        confirmed.setRespondedAt(LocalDateTime.of(2026, 12, 3, 19, 5));
+
+        JourneySettlement rejected = createSettlement(
+                user2, owner, "4.00", SettlementStatus.REJECTED
+        );
+        rejected.setId(6L);
+        rejected.setSettledAt(LocalDateTime.of(2026, 12, 3, 19, 10));
+
+        prepareData(List.of(transaction), List.of(confirmed, rejected));
+
+        JourneyBalanceDetailResponse response = journeyBalanceService
+                .getJourneyBalanceDetails(
+                        10L, user2.getId(), owner.getId(), Currency.USD, authentication
+                );
+
+        assertEquals(new BigDecimal("25.00"), response.getOutstandingAmount());
+        assertEquals(1, response.getTransactions().size());
+        assertEquals(58L, response.getTransactions().get(0).getTransactionId());
+        assertEquals("Haidilao Restaurant", response.getTransactions().get(0).getDescription());
+        assertEquals(1, response.getConfirmedPayments().size());
+        assertEquals(5L, response.getConfirmedPayments().get(0).getPaymentId());
     }
 
     @Test

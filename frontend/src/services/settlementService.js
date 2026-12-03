@@ -43,6 +43,24 @@ export async function getSettlements(journeyId) {
     return readResponse(response, "Failed to load payment history");
 }
 
+export async function getBalanceDetails(journeyId, debt) {
+    const query = new URLSearchParams({
+        fromUserId: debt.fromUserId,
+        toUserId: debt.toUserId,
+        currency: debt.currency,
+    });
+
+    const response = await fetch(
+        `${API_BASE_URL}/api/journeys/${journeyId}/balance/details?${query}`,
+        {
+            method: "GET",
+            headers: getHeaders(),
+        }
+    );
+
+    return readResponse(response, "Failed to load balance details");
+}
+
 export async function createSettlement(journeyId, request) {
     const response = await fetch(
         `${API_BASE_URL}/api/journeys/${journeyId}/settlements`,

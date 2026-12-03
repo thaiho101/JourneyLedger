@@ -4,6 +4,7 @@ import {
     confirmSettlement,
     createSettlement,
     getCurrentUser,
+    getBalanceDetails,
     getSettlements,
     rejectSettlement,
 } from "../services/settlementService";
@@ -46,6 +47,9 @@ function TripBalanceModal({
     const [note, setNote] = useState("");
     const [reason, setReason] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [balanceDetails, setBalanceDetails] = useState(null);
+    const [detailsLoading, setDetailsLoading] = useState(false);
+    const [detailsError, setDetailsError] = useState("");
 
     const currentUserId = useMemo(() => {
         if (currentUser?.id) return currentUser.id;
@@ -82,6 +86,7 @@ function TripBalanceModal({
 
         setActiveTab("balance");
         setAction(null);
+        setBalanceDetails(null);
         Promise.all([getCurrentUser(), loadHistory()])
             .then(([user]) => setCurrentUser(user))
             .catch((error) => setHistoryError(error.message));
@@ -108,6 +113,20 @@ function TripBalanceModal({
     function beginReject(settlement) {
         setAction({ type: "reject", settlement });
         setReason("");
+    }
+
+    async function showBalanceDetails(debt) {
+        try {
+            setAction({ type: "details", debt });
+            setBalanceDetails(null);
+            setDetailsError("");
+            setDetailsLoading(true);
+            setBalanceDetails(await getBalanceDetails(journeyId, debt));
+        } catch (error) {
+            setDetailsError(error.message || "Balance details could not be loaded.");
+        } finally {
+            setDetailsLoading(false);
+        }
     }
 
     async function finishAction(callback, successMessage) {
@@ -177,7 +196,9 @@ function TripBalanceModal({
             }}
         >
             <section
-                className="transaction-modal balance-modal settlement-balance-modal"
+                className={`transaction-modal balance-modal settlement-balance-modal ${
+                    action?.type === "details" ? "balance-details-open" : ""
+                }`}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="balance-modal-title"
@@ -275,6 +296,13 @@ function TripBalanceModal({
                                                     Record payment
                                                 </button>
                                             )}
+                                            <button
+                                                type="button"
+                                                className="balance-details-button"
+                                                onClick={() => showBalanceDetails(debt)}
+                                            >
+                                                View details
+                                            </button>
                                         </article>
                                     ))}
                                 </div>
@@ -402,6 +430,90 @@ function TripBalanceModal({
                                 </button>
                             </div>
                         </form>
+                    )}
+
+                    {action?.type === "details" && (
+                        <section className="balance-details-panel">
+                            <div className="balance-details-header">
+                                <div>
+                                    <p className="transaction-modal-eyebrow">Balance details</p>
+                                    <h3>
+                                        {action.debt.fromUserName} owes {action.debt.toUserName}
+                                    </h3>
+                                    <strong>
+                                        {formatMoney(action.debt.amount, action.debt.currency)} remaining
+                                    </strong>
+                                </div>
+                                <button type="button" onClick={() => setAction(null)}>Back</button>
+                            </div>
+
+                            <p className="balance-details-explanation">
+                                This balance is calculated from all trip expenses and confirmed payments,
+                                then simplified across all members. The items below affected either person's
+                                trip balance; they are not a one-to-one allocation of this debt.
+                            </p>
+
+                            {detailsLoading ? (
+                                <div className="balance-message">Loading balance details…</div>
+                            ) : detailsError ? (
+                                <div className="balance-message balance-error">{detailsError}</div>
+                            ) : balanceDetails && (
+                                <>
+                                    <div className="balance-detail-section">
+                                        <h4>Related expenses</h4>
+                                        {balanceDetails.transactions.length === 0 ? (
+                                            <p className="balance-detail-empty">No related split expenses.</p>
+                                        ) : balanceDetails.transactions.map((transaction) => (
+                                            <article
+                                                className="balance-activity-card"
+                                                key={transaction.transactionId}
+                                            >
+                                                <div className="balance-activity-topline">
+                                                    <span>Transaction #{transaction.transactionId}</span>
+                                                    <strong>{formatMoney(transaction.amount, transaction.currency)}</strong>
+                                                </div>
+                                                <h5>{transaction.category} · {transaction.description}</h5>
+                                                <p>
+                                                    Paid by <strong>{transaction.paidByUserName}</strong>
+                                                    {" · "}{formatDate(transaction.transactionDate)}
+                                                    {" · "}{transaction.splitType}
+                                                </p>
+                                                <div className="balance-participant-list">
+                                                    {transaction.participants.map((participant) => (
+                                                        <span key={participant.userId}>
+                                                            {participant.userName}: {formatMoney(
+                                                                participant.shareAmount,
+                                                                transaction.currency
+                                                            )}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </article>
+                                        ))}
+                                    </div>
+
+                                    <div className="balance-detail-section">
+                                        <h4>Confirmed payments affecting either member</h4>
+                                        {balanceDetails.confirmedPayments.length === 0 ? (
+                                            <p className="balance-detail-empty">No confirmed payments yet.</p>
+                                        ) : balanceDetails.confirmedPayments.map((payment) => (
+                                            <article
+                                                className="balance-activity-card confirmed-activity"
+                                                key={payment.paymentId}
+                                            >
+                                                <div className="balance-activity-topline">
+                                                    <span>Payment #{payment.paymentId}</span>
+                                                    <strong>− {formatMoney(payment.amount, payment.currency)}</strong>
+                                                </div>
+                                                <h5>{payment.fromUserName} paid {payment.toUserName}</h5>
+                                                <p>Confirmed {formatDate(payment.confirmedAt)}</p>
+                                                {payment.note && <p className="payment-note">Note: {payment.note}</p>}
+                                            </article>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+                        </section>
                     )}
 
                     {action?.type === "reject" && (
