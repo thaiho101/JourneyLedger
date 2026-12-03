@@ -6,6 +6,326 @@
     background-color: transparent;
 }
 
+/* Settlement workflow */
+.settlement-balance-modal {
+    max-width: 980px;
+}
+
+.balance-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 0 28px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+}
+
+.balance-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 15px 4px 12px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.balance-tabs button.active {
+    border-bottom-color: #1686e8;
+    color: #0f172a;
+}
+
+.pending-count {
+    display: inline-flex;
+    min-width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 12px;
+}
+
+.settlement-modal-body {
+    position: relative;
+}
+
+.settlement-debt-row {
+    grid-template-columns: minmax(150px, 1fr) auto minmax(150px, 1fr) auto;
+}
+
+.record-payment-button,
+.confirm-payment-button,
+.reject-payment-button,
+.cancel-payment-button,
+.payment-history-heading button {
+    min-height: 40px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.record-payment-button,
+.confirm-payment-button {
+    border: 0;
+    background: linear-gradient(135deg, #1686e8, #20b9df);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(22, 134, 232, 0.2);
+}
+
+.reject-payment-button {
+    border: 1px solid #ef4444;
+    background: #fff;
+    color: #dc2626;
+}
+
+.cancel-payment-button,
+.payment-history-heading button {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+}
+
+.payment-history-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.payment-history-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.payment-history-heading h3,
+.payment-history-heading p {
+    margin: 0;
+}
+
+.payment-history-heading h3 {
+    color: #0f172a;
+    font-size: 20px;
+}
+
+.payment-history-heading p {
+    margin-top: 4px;
+    color: #64748b;
+}
+
+.payment-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.payment-history-card {
+    padding: 16px 18px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 5px 15px rgba(15, 23, 42, 0.04);
+}
+
+.payment-history-topline,
+.payment-history-meta,
+.payment-history-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.payment-history-topline {
+    justify-content: space-between;
+}
+
+.payment-history-topline small,
+.payment-history-meta {
+    color: #64748b;
+}
+
+.settlement-status {
+    display: inline-flex;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.status-pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-confirmed {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status-rejected {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.status-cancelled {
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.payment-history-route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 7px;
+    margin: 14px 0 9px;
+    color: #64748b;
+}
+
+.payment-history-route strong {
+    color: #0f172a;
+}
+
+.payment-history-meta {
+    flex-wrap: wrap;
+    font-size: 13px;
+}
+
+.payment-note,
+.rejection-note {
+    margin: 10px 0 0;
+    padding: 9px 11px;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+.payment-note {
+    background: #f8fafc;
+    color: #475569;
+}
+
+.rejection-note {
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.payment-history-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #eef2f7;
+}
+
+.payment-action-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    align-content: start;
+    gap: 18px;
+    padding: 24px 28px;
+    overflow-y: auto;
+    background: #fff;
+}
+
+.payment-action-panel h3,
+.payment-action-panel p {
+    margin: 0;
+}
+
+.payment-action-panel h3 {
+    margin-bottom: 6px;
+    color: #0f172a;
+    font-size: 24px;
+}
+
+.payment-action-panel > div > p:last-child {
+    color: #64748b;
+}
+
+.payment-action-panel label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: #334155;
+    font-weight: 700;
+}
+
+.payment-action-panel input,
+.payment-action-panel textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+}
+
+.payment-action-panel textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
+.payment-action-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.payment-action-buttons button {
+    min-height: 42px;
+    padding: 9px 18px;
+}
+
+@media (max-width: 768px) {
+    .balance-tabs {
+        padding: 0 18px;
+    }
+
+    .balance-tabs button {
+        flex: 1;
+        justify-content: center;
+        font-size: 14px;
+    }
+
+    .settlement-debt-row {
+        grid-template-columns: 1fr auto;
+    }
+
+    .settlement-debt-row .debt-recipient {
+        grid-column: 1 / -1;
+    }
+
+    .record-payment-button {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .payment-history-heading {
+        align-items: flex-start;
+    }
+
+    .payment-history-actions button {
+        flex: 1;
+    }
+
+    .payment-action-panel {
+        padding: 20px 18px;
+    }
+
+    .payment-action-buttons button {
+        flex: 1;
+    }
+}
+
 .section-title,
 .summary-title {
     color: #334155;

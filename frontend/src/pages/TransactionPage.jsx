@@ -8,6 +8,7 @@ import { getJourneyBalance } from "../services/balanceService";
 import "../styles/TransactionPage.css";
 import "../styles/Common.css";
 import AppLayout from "../components/AppLayout";
+import TripBalanceModal from "../components/TripBalanceModal";
 import { FaTrash } from "react-icons/fa";
 
 import {
@@ -766,109 +767,15 @@ function TransactionPage() {
                 </button>
             </div>
 
-            {isBalanceModalOpen && (
-                <div
-                    className="transaction-modal-backdrop"
-                    role="presentation"
-                    onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) {
-                            setIsBalanceModalOpen(false);
-                        }
-                    }}
-                >
-                    <section
-                        className="transaction-modal balance-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="balance-modal-title"
-                    >
-                        <div className="transaction-modal-header">
-                            <div>
-                                <p className="transaction-modal-eyebrow">Trip balance</p>
-                                <h2 id="balance-modal-title">Who owes whom</h2>
-                            </div>
-
-                            <button
-                                type="button"
-                                className="transaction-modal-close"
-                                onClick={() => setIsBalanceModalOpen(false)}
-                                aria-label="Close trip balance"
-                            >
-                                ×
-                            </button>
-                        </div>
-
-                        <div className="balance-modal-body">
-                            <div className="balance-modal-summary">
-                                <p>Suggested payments after all expenses are combined and simplified.</p>
-                                {!balanceLoading && !balanceError && (
-                                    <span className={`balance-status ${journeyDebts.length === 0 ? "settled" : "open"}`}>
-                                        {journeyDebts.length === 0
-                                            ? "All settled up"
-                                            : `${journeyDebts.length} payment${journeyDebts.length === 1 ? "" : "s"}`}
-                                    </span>
-                                )}
-                            </div>
-
-                            {balanceLoading ? (
-                                <div className="balance-message">Calculating trip balances…</div>
-                            ) : balanceError ? (
-                                <div className="balance-message balance-error">
-                                    <span>{balanceError}</span>
-                                    <button type="button" onClick={refreshJourneyBalance}>Try again</button>
-                                </div>
-                            ) : journeyDebts.length === 0 ? (
-                                <div className="balance-empty">
-                                    <span className="balance-empty-icon">✓</span>
-                                    <div>
-                                        <strong>Everyone is settled up</strong>
-                                        <p>There are no outstanding payments for this journey.</p>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="debt-list">
-                                    {journeyDebts.map((debt) => (
-                                        <article
-                                            className="debt-row"
-                                            key={`${debt.fromUserId}-${debt.toUserId}-${debt.currency}`}
-                                        >
-                                            <div className="debt-person">
-                                                <span className="debt-avatar debtor-avatar">
-                                                    {debt.fromUserName?.trim().charAt(0).toUpperCase() || "?"}
-                                                </span>
-                                                <div>
-                                                    <small>Owes</small>
-                                                    <strong>{debt.fromUserName}</strong>
-                                                </div>
-                                            </div>
-
-                                            <div className="debt-payment">
-                                                <strong>
-                                                    {Number(debt.amount).toLocaleString("en-US", {
-                                                        minimumFractionDigits: 2,
-                                                        maximumFractionDigits: 2,
-                                                    })} {debt.currency}
-                                                </strong>
-                                                <span aria-hidden="true">→</span>
-                                            </div>
-
-                                            <div className="debt-person debt-recipient">
-                                                <span className="debt-avatar recipient-avatar">
-                                                    {debt.toUserName?.trim().charAt(0).toUpperCase() || "?"}
-                                                </span>
-                                                <div>
-                                                    <small>Gets back</small>
-                                                    <strong>{debt.toUserName}</strong>
-                                                </div>
-                                            </div>
-                                        </article>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </section>
-                </div>
-            )}
+            <TripBalanceModal
+                journeyId={journeyId}
+                isOpen={isBalanceModalOpen}
+                onClose={() => setIsBalanceModalOpen(false)}
+                debts={journeyDebts}
+                balanceLoading={balanceLoading}
+                balanceError={balanceError}
+                refreshBalance={refreshJourneyBalance}
+            />
 
             {isAddModalOpen && (
                 <div
