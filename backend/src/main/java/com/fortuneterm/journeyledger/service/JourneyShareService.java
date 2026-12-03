@@ -20,6 +20,10 @@ import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.JourneyShareRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
+import java.util.ArrayList;
+
+import com.fortuneterm.journeyledger.dto.JourneyParticipantResponse;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -191,5 +195,54 @@ public class JourneyShareService {
         if (journeyShare.getPermission() != JourneyPermission.EDIT) {
             throw new InvalidCredentialsException("You do not have permission to edit this journey");
         }
+    }
+
+    public List<JourneyParticipantResponse> getJourneyParticipants(
+            Long journeyId,
+            Authentication authentication
+    ) {
+        User currentUser = userRepository
+                .findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new UserNotFoundException("User not found"));
+
+        Journey journey = journeyRepository
+                .findById(journeyId)
+                .orElseThrow(() ->
+                        new JourneyIdNotFoundException(
+                                "Journey not found"
+                        ));
+
+        validateReadAccess(journey, currentUser);
+
+        List<JourneyParticipantResponse> participants =
+                new ArrayList<>();
+
+        User owner = journey.getUser();
+
+        participants.add(new JourneyParticipantResponse(
+                owner.getId(),
+                owner.getFirstName(),
+                owner.getLastName(),
+                owner.getEmail(),
+                JourneyPermission.OWNER
+        ));
+
+        List<JourneyShare> shares =
+                journeyShareRepository.findByJourney(journey);
+
+        for (JourneyShare share : shares) {
+            User sharedUser = share.getUser();
+
+            participants.add(new JourneyParticipantResponse(
+                    sharedUser.getId(),
+                    sharedUser.getFirstName(),
+                    sharedUser.getLastName(),
+                    sharedUser.getEmail(),
+                    share.getPermission()
+            ));
+        }
+
+        return participants;
     }
 }

@@ -20,4 +20,28 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
         .body(ex.getMessage());
     }
+
+    @ExceptionHandler(InvalidTransactionSplitException.class)
+        //Status 400
+    public ResponseEntity<String> handleInvalidTransactionSplitException(InvalidTransactionSplitException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidSettlementException.class)
+    public ResponseEntity<String> handleInvalidSettlement(
+            InvalidSettlementException ex
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ex.getMessage());
+    }
+
+    @ExceptionHandler(SettlementNotFoundException.class)
+    public ResponseEntity<String> handleSettlementNotFound(
+            SettlementNotFoundException ex
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(ex.getMessage());
+    }
 }

@@ -21,8 +21,8 @@ export async function getTransactions(journeyId) {
     return response.json();
 }
 
-export async function createTransaction(journeyId, amount, description, currency, type, transactionDate, category) {
-    const token = localStorage.getItem('authToken');
+export async function createTransaction(journeyId, transactionRequest) {
+    const token = localStorage.getItem("authToken");
 
     const response = await fetch(
         `${API_BASE_URL}/api/journeys/${journeyId}/transactions`,
@@ -32,20 +32,14 @@ export async function createTransaction(journeyId, amount, description, currency
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({
-                amount,
-                description, 
-                currency, 
-                type, 
-                transactionDate,
-                category
-            }),
+            body: JSON.stringify(transactionRequest),
         }
     );
 
     if (!response.ok) {
-        console.log("Create Transaction failed:", response.status);
-        throw new Error(response.status.toString()); 
+        const message = await response.text();
+        console.log("Create transaction failed:", response.status, message);
+        throw new Error(message || "Failed to create transaction");
     }
 
     return response.json();
@@ -72,9 +66,13 @@ export async function deleteTransaction(journeyId, transactionId) {
     return true;
 }
 
-export async function updateTransaction(journeyId, transactionId, amount, description, currency, type, transactionDate, category) {
+export async function updateTransaction(
+    journeyId,
+    transactionId,
+    transactionRequest
+) {
     const token = localStorage.getItem("authToken");
-    
+
     const response = await fetch(
         `${API_BASE_URL}/api/journeys/${journeyId}/transactions/${transactionId}`,
         {
@@ -83,24 +81,17 @@ export async function updateTransaction(journeyId, transactionId, amount, descri
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({
-                amount, 
-                description,
-                currency,
-                type,
-                transactionDate,
-                category
-            })
+            body: JSON.stringify(transactionRequest),
         }
     );
 
     if (!response.ok) {
-        console.log("Update transaction failed", response.status);
-        throw new Error(response.status.toString());
+        const message = await response.text();
+        console.log("Update transaction failed:", response.status, message);
+        throw new Error(message || "Failed to update transaction");
     }
 
     return response.json();
-
 }
 
 export async function getCategorySummary(journeyId) {

@@ -1,10 +1,11 @@
 .sidebar-nav button.active-nav {
-  background-color: rgba(255, 255, 255, 0.25);
-  font-weight: 700;
-  box-shadow: inset 4px 0 0 white;
+    background-color: rgba(255, 255, 255, 0.25);
+    font-weight: 700;
+    box-shadow: inset 4px 0 0 white;
 }
 
-.mobile-nav {
+.mobile-nav,
+.mobile-header-actions {
     display: none;
 }
 
@@ -16,45 +17,41 @@
 .btn-logout {
     background: rgba(255, 255, 255, 0.578);
     backdrop-filter: blur(20px);
-    box-shadow: inset 0px 0px 19px 5px rgba(255, 255, 255, 0.706);
-    transition: backdrop-filter .5s, box-shadow .5s;
+    box-shadow: inset 0 0 19px 5px rgba(255, 255, 255, 0.706);
+    transition: backdrop-filter 0.5s, box-shadow 0.5s;
 }
 
 .btn-logout:hover {
     backdrop-filter: blur(2px);
-    box-shadow: inset 0px 0px 19px 10px rgba(255, 255, 255, 0);
+    box-shadow: inset 0 0 19px 10px rgba(255, 255, 255, 0);
 }
 
 .sidebar {
     width: 240px;
-    background-color: #1f2937;
-    color: white;
     padding: 24px 16px;
-
+    color: white;
+    background-color: #1f2937;
     background-image: url("../../public/images/login_background.png");
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: 100%;
-    background-size: cover;
     background-position: 50% 50%;
-
-    box-shadow: 8px 0px 8px 0px rgb(0, 0, 0), inset 0px -10px 19px 0px rgba(255, 255, 255, 0.706);
+    background-repeat: no-repeat;
+    background-size: cover;
+    box-shadow: 8px 0 8px rgb(0, 0, 0), inset 0 -10px 19px rgba(255, 255, 255, 0.706);
 }
 
 .sidebar-logo {
     margin-bottom: 24px;
     font-size: 26px;
-    text-align: center;
     font-weight: bold;
     letter-spacing: 0.5px;
+    text-align: center;
 }
 
 .sidebar-logo p {
-    font-family: 'Montserrat', sans-serif; 
-    font-weight: 600;          
-    text-transform: uppercase; 
-    letter-spacing: 2px;      
+    font-family: "Montserrat", sans-serif;
     font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
 }
 
 .sidebar-user-wrapper {
@@ -62,27 +59,24 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    
-    background: rgba(255, 255, 255, 0.15);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    
-    padding: 10px 16px;
-    border-radius: 30px;
     margin-bottom: 25px;
+    padding: 10px 16px;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 30px;
+    backdrop-filter: blur(4px);
 }
 
 .sidebar-user-icon {
-    font-size: 22px;
     color: white;
+    font-size: 22px;
 }
 
 .sidebar-user {
+    margin: 0;
+    color: white;
     font-size: 20px;
     font-weight: 500;
-    color: white;
-    margin: 0;
 }
 
 .sidebar-nav {
@@ -93,260 +87,263 @@
 
 .sidebar-nav button {
     width: 100%;
-    text-align: left;
-    background: transparent;
-    color: white;
-    border: none;
     padding: 20px;
+    color: white;
+    background: transparent;
+    border: none;
     border-radius: 8px;
     font-size: 17px;
     font-weight: 600;
+    text-align: left;
 }
 
 .sidebar-nav button:hover {
     background-color: #374151;
 }
 
-.main-area {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-
-
-    background-color: rgba(255, 255, 255, 0.85);
-
-}
-
-.topbar {
-    height: 70px;
-    background-color: white;
-    border-bottom: 1px solid #e5e7eb;
-
+.sidebar-nav button.sidebar-logout {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
+    margin-top: 0;
+}
+
+.main-area {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    height: 70px;
     padding: 0 24px;
-
+    background-color: white;
     background-image: url("../../public/images/login_background.png");
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: 100%;
-    background-size: cover;
     background-position: 30% 40%;
-
-    box-shadow: inset 0px -10px 19px 0px rgba(255, 255, 255, 0.706);
+    background-repeat: no-repeat;
+    background-size: cover;
+    border-bottom: 1px solid #e5e7eb;
+    box-shadow: inset 0 -10px 19px rgba(255, 255, 255, 0.706);
 }
 
 .topbar-title {
-    font-size: 24px;
-    font-weight: bold;
-
+    min-width: 0;
     margin-top: 10px;
+    color: #1e293b;
     font-size: 26px;
-    text-align: center;
     font-weight: bold;
     letter-spacing: 0.5px;
-    color: #1e293b;
+    text-align: center;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.balance-trigger-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 9px 14px;
+    color: #0f5fa8;
+    background: rgba(255, 255, 255, 0.76);
+    border: 1px solid rgba(22, 134, 232, 0.35);
+    border-radius: 999px;
+    box-shadow: 0 5px 14px rgba(15, 23, 42, 0.1);
+    backdrop-filter: blur(12px);
+    cursor: pointer;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.balance-trigger-button:hover {
+    color: #ffffff;
+    background: linear-gradient(135deg, #1677e8, #23b5db);
+    border-color: transparent;
+}
+
+.balance-trigger-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    color: #ffffff;
+    background: #f97316;
+    border-radius: 999px;
+    font-size: 11px;
 }
 
 .content-area {
     flex: 1;
     padding: 24px;
-
-    
 }
 
-.sidebar-nav button.sidebar-logout {
-    display: flex;
-    align-items: center;
-    margin-top: 0;
-    gap: 10px;
-    justify-content: space-between;
-}
-
-.mobile-back-btn, .mobile-logout-btn {
-
+.mobile-back-btn,
+.mobile-logout-btn {
     display: none;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 @media (max-width: 768px) {
     .sidebar-nav {
         display: none;
     }
-    
-  .app-layout {
-    flex-direction: column;
-  }
 
-  .sidebar {
-    width: 100%;
-    min-height: auto;
-    padding: 16px;
-    box-shadow: none;
-  }
+    .app-layout {
+        flex-direction: column;
+    }
 
-  .sidebar-logo {
-    font-size: 22px;
-    margin-bottom: 12px;
-  }
+    .sidebar {
+        width: 100%;
+        min-height: auto;
+        padding: 16px;
+        box-shadow: none;
+    }
 
-  .logo-img {
-    width: 120px;
-  }
+    .sidebar-logo {
+        margin-bottom: 12px;
+        font-size: 22px;
+    }
 
-  .sidebar-logo p {
-    color: rgba(0, 0, 0, 0.571);
-    font-size: 12px;
-  }
+    .logo-img {
+        width: 120px;
+    }
 
-  .sidebar-user-wrapper {
-    margin-bottom: 14px;
-    padding: 8px 12px;
-  }
+    .sidebar-logo p {
+        color: rgba(0, 0, 0, 0.571);
+        font-size: 12px;
+    }
 
-  .sidebar-nav {
-    flex-direction: row;
-    gap: 8px;
-    overflow-x: auto;
-  }
+    .sidebar-user-wrapper {
+        margin-bottom: 14px;
+        padding: 8px 12px;
+    }
 
-  .sidebar-nav button {
-    text-align: center;
-    white-space: nowrap;
-    font-size: 15px;
-    padding: 10px 12px;
-  }
+    .sidebar-user-icon {
+        color: goldenrod;
+        font-size: 22px;
+    }
 
-  .topbar {
-    height: auto;
-    min-height: 60px;
-    padding: 12px 16px;
-    gap: 12px;
-  }
+    .sidebar-user {
+        color: goldenrod;
+        font-size: 16px;
+        text-shadow: 0 0 15px white;
+    }
 
-  .topbar-title {
-    font-size: 20px;
-    margin-top: 0;
-    text-align: left;
-  }
+    .topbar {
+        height: auto;
+        min-height: 60px;
+        padding: 12px 16px;
+    }
 
-  .btn-logout {
-    padding: 8px 12px;
-    font-size: 14px;
-  }
+    .topbar-title {
+        margin-top: 0;
+        font-size: 20px;
+        text-align: left;
+    }
 
-  .content-area {
-    padding: 1px;
-    padding-bottom: 80px;
-  }
+    .topbar-actions {
+        display: none;
+    }
 
-.mobile-nav {
-    display: flex;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    
+    .content-area {
+        padding: 1px;
+        padding-bottom: 80px;
+    }
 
-    background: rgba(255, 255, 255, 0.75);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(12px);
-    border-top: 1px solid rgba(255, 255, 255, 0.3);
-    box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.08);
-    
-    justify-content: space-around;
-    align-items: center;
-    z-index: 999;
-    height: 65px; 
+    .mobile-nav {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 999;
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        height: 65px;
+        background: rgba(255, 255, 255, 0.75);
+        border-top: 1px solid rgba(255, 255, 255, 0.3);
+        box-shadow: 8px 0 8px rgba(0, 0, 0, 0.259), inset 0 -10px 19px rgba(255, 255, 255, 0.706);
+        backdrop-filter: blur(12px);
+    }
 
+    .mobile-nav button {
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        gap: 4px;
+        width: 230px;
+        height: 100%;
+        color: #475569;
+        background: none;
+        border: none;
+        border-radius: 0;
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: 500;
+    }
 
-box-shadow: 8px 0px 8px 0px rgba(0, 0, 0, 0.259), inset 0px -10px 19px 0px rgba(255, 255, 255, 0.706);
-}
+    .mobile-nav button.active-nav {
+        color: #1a73e8;
+        background-color: rgba(255, 255, 255, 0.25);
+        font-weight: 700;
+    }
 
-.mobile-nav button {
-    border: none;
-    background: none;
-    font-size: 15px;
-    font-weight: 500;
-    color: #475569; 
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    cursor: pointer;
-    transition: color 0.3s;
-    width: 230px;
-    height: 100%;
-    border-radius: 0px;
-}
+    .mobile-logout-hidden {
+        display: none;
+    }
 
-.sidebar-user-icon {
-    font-size: 22px;
-    color: goldenrod;
-}
+    .mobile-back-btn,
+    .mobile-logout-btn {
+        position: absolute;
+        top: 15px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 50px;
+        height: 50px;
+        color: rgba(0, 0, 0, 0.344);
+        background-color: rgba(255, 255, 255, 0.23);
+        border-radius: 999px;
+        box-shadow: inset 0 0 5px white;
+        backdrop-filter: blur(10px);
+        font-size: 18px;
+    }
 
-.sidebar-user {
-    font-size: 16px;
-    color: goldenrod;
-    text-shadow: 0px 0px 15px rgb(255, 255, 255);
-}
+    .mobile-back-btn {
+        left: 15px;
+    }
 
-.mobile-nav button.active-nav {
-    background-color: rgba(255, 255, 255, 0.25);
-    font-weight: 700;
-    color: #1a73e8;
-}
+    .mobile-logout-btn {
+        right: 15px;
+    }
 
-.mobile-back-btn {
-    top: 15px;
-    left: 15px;
-}
+    .mobile-header-actions {
+        position: absolute;
+        top: 20px;
+        right: 75px;
+        z-index: 21;
+        display: block;
+    }
 
-.mobile-logout-hidden {
-    display: none;
-}
-
-.mobile-logout-btn {
-    top: 15px;
-    right: 15px;
-
-}
-
-.mobile-back-btn, .mobile-logout-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: absolute;
-    border-radius: 999px;
-    height: 50px;
-    width: 50px;
-    background-color: rgba(255, 255, 255, 0.23);
-    backdrop-filter: blur(10px);
-    font-size: 18px;
-    color: rgba(0, 0, 0, 0.344);
-
-    box-shadow: inset 0px 0px 5px white;
-}
+    .mobile-header-actions .balance-trigger-button {
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13px;
+    }
 }

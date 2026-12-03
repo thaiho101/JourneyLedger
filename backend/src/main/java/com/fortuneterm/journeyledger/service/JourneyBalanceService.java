@@ -1,0 +1,420 @@
+package com.fortuneterm.journeyledger.service;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.fortuneterm.journeyledger.dto.DebtResponse;
+import com.fortuneterm.journeyledger.dto.BalanceParticipantDetailResponse;
+import com.fortuneterm.journeyledger.dto.BalancePaymentDetailResponse;
+import com.fortuneterm.journeyledger.dto.BalanceTransactionDetailResponse;
+import com.fortuneterm.journeyledger.dto.JourneyBalanceDetailResponse;
+import com.fortuneterm.journeyledger.dto.JourneyBalanceResponse;
+import com.fortuneterm.journeyledger.entity.Journey;
+import com.fortuneterm.journeyledger.entity.JourneySettlement;
+import com.fortuneterm.journeyledger.entity.Transaction;
+import com.fortuneterm.journeyledger.entity.TransactionSplit;
+import com.fortuneterm.journeyledger.entity.User;
+import com.fortuneterm.journeyledger.enums.Currency;
+import com.fortuneterm.journeyledger.enums.SettlementStatus;
+import com.fortuneterm.journeyledger.enums.SplitType;
+import com.fortuneterm.journeyledger.enums.TransactionType;
+import com.fortuneterm.journeyledger.exception.JourneyIdNotFoundException;
+import com.fortuneterm.journeyledger.exception.UserNotFoundException;
+import com.fortuneterm.journeyledger.repository.JourneyRepository;
+import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
+import com.fortuneterm.journeyledger.repository.TransactionRepository;
+import com.fortuneterm.journeyledger.repository.UserRepository;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class JourneyBalanceService {
+
+    private final JourneyRepository journeyRepository;
+    private final TransactionRepository transactionRepository;
+    private final UserRepository userRepository;
+    private final JourneyShareService journeyShareService;
+    private final JourneySettlementRepository settlementRepository;
+
+    @Transactional(readOnly = true)
+    public JourneyBalanceResponse getJourneyBalance(
+            Long journeyId,
+            Authentication authentication
+    ) {
+        User currentUser = userRepository
+                .findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new UserNotFoundException("User not found"));
+
+        Journey journey = journeyRepository
+                .findById(journeyId)
+                .orElseThrow(() ->
+                        new JourneyIdNotFoundException(
+                                "Journey not found"
+                        ));
+
+        journeyShareService.validateReadAccess(journey, currentUser);
+
+        Map<Currency, Map<Long, BigDecimal>> balancesByCurrency =
+                new EnumMap<>(Currency.class);
+        Map<Long, User> usersById = new HashMap<>();
+
+        for (Transaction transaction
+                : transactionRepository.findByJourney(journey)) {
+            includeTransaction(
+                    transaction,
+                    balancesByCurrency,
+                    usersById
+            );
+        }
+
+        for (JourneySettlement settlement
+                : settlementRepository.findByJourney(journey)) {
+            /*
+             * Null means a legacy settlement created before statuses
+             * existed. Those records were already final, so they remain
+             * equivalent to CONFIRMED.
+             */
+            if (settlement.getStatus() == null
+                    || settlement.getStatus()
+                            == SettlementStatus.CONFIRMED) {
+                includeSettlement(
+                        settlement,
+                        balancesByCurrency,
+                        usersById
+                );
+            }
+        }
+
+        return new JourneyBalanceResponse(
+                journey.getId(),
+                journey.getJourneyName(),
+                createDebts(balancesByCurrency, usersById)
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public JourneyBalanceDetailResponse getJourneyBalanceDetails(
+            Long journeyId,
+            Long fromUserId,
+            Long toUserId,
+            Currency currency,
+            Authentication authentication
+    ) {
+        User currentUser = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        Journey journey = journeyRepository.findById(journeyId)
+                .orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
+
+        journeyShareService.validateReadAccess(journey, currentUser);
+
+        List<Transaction> transactions = transactionRepository.findByJourney(journey);
+        List<JourneySettlement> settlements = settlementRepository.findByJourney(journey);
+        Map<Currency, Map<Long, BigDecimal>> balancesByCurrency = new EnumMap<>(Currency.class);
+        Map<Long, User> usersById = new HashMap<>();
+
+        for (Transaction transaction : transactions) {
+            includeTransaction(transaction, balancesByCurrency, usersById);
+        }
+        for (JourneySettlement settlement : settlements) {
+            if (settlement.getStatus() == null
+                    || settlement.getStatus() == SettlementStatus.CONFIRMED) {
+                includeSettlement(settlement, balancesByCurrency, usersById);
+            }
+        }
+
+        DebtResponse debt = createDebts(balancesByCurrency, usersById).stream()
+                .filter(item -> item.getFromUserId().equals(fromUserId)
+                        && item.getToUserId().equals(toUserId)
+                        && item.getCurrency() == currency)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "The selected outstanding balance no longer exists"
+                ));
+
+        List<BalanceTransactionDetailResponse> transactionDetails = transactions.stream()
+                .filter(transaction -> affectsSelectedBalance(
+                        transaction, fromUserId, toUserId, currency))
+                .sorted(Comparator.comparing(Transaction::getTransactionDate).reversed())
+                .map(this::toTransactionDetail)
+                .toList();
+
+        List<BalancePaymentDetailResponse> paymentDetails = settlements.stream()
+                .filter(settlement -> settlement.getCurrency() == currency)
+                .filter(settlement -> settlement.getStatus() == null
+                        || settlement.getStatus() == SettlementStatus.CONFIRMED)
+                .filter(settlement -> involvesEitherUser(settlement, fromUserId, toUserId))
+                .sorted(Comparator.comparing(
+                        JourneySettlement::getSettledAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .map(this::toPaymentDetail)
+                .toList();
+
+        return new JourneyBalanceDetailResponse(
+                journey.getId(), debt.getFromUserId(), debt.getFromUserName(),
+                debt.getToUserId(), debt.getToUserName(), debt.getAmount(),
+                debt.getCurrency(), transactionDetails, paymentDetails
+        );
+    }
+
+    private boolean affectsSelectedBalance(
+            Transaction transaction,
+            Long fromUserId,
+            Long toUserId,
+            Currency currency
+    ) {
+        if (transaction.getType() != TransactionType.EXPENSE
+                || transaction.getCurrency() != currency
+                || transaction.getSplitType() == null
+                || transaction.getSplitType() == SplitType.NONE
+                || transaction.getPaidBy() == null) {
+            return false;
+        }
+        if (isSelectedUser(transaction.getPaidBy().getId(), fromUserId, toUserId)) {
+            return true;
+        }
+        return transaction.getSplits().stream().anyMatch(split ->
+                isSelectedUser(split.getUser().getId(), fromUserId, toUserId));
+    }
+
+    private boolean involvesEitherUser(
+            JourneySettlement settlement,
+            Long fromUserId,
+            Long toUserId
+    ) {
+        return isSelectedUser(settlement.getFromUser().getId(), fromUserId, toUserId)
+                || isSelectedUser(settlement.getToUser().getId(), fromUserId, toUserId);
+    }
+
+    private boolean isSelectedUser(Long userId, Long fromUserId, Long toUserId) {
+        return userId.equals(fromUserId) || userId.equals(toUserId);
+    }
+
+    private BalanceTransactionDetailResponse toTransactionDetail(Transaction transaction) {
+        List<BalanceParticipantDetailResponse> participants = transaction.getSplits().stream()
+                .map(split -> new BalanceParticipantDetailResponse(
+                        split.getUser().getId(),
+                        getFullName(split.getUser()),
+                        split.getShareAmount()
+                ))
+                .toList();
+
+        return new BalanceTransactionDetailResponse(
+                transaction.getId(), transaction.getCategory(), transaction.getDescription(),
+                transaction.getAmount(), transaction.getCurrency(),
+                transaction.getTransactionDate(), transaction.getPaidBy().getId(),
+                getFullName(transaction.getPaidBy()), transaction.getSplitType(), participants
+        );
+    }
+
+    private BalancePaymentDetailResponse toPaymentDetail(JourneySettlement settlement) {
+        return new BalancePaymentDetailResponse(
+                settlement.getId(), settlement.getFromUser().getId(),
+                getFullName(settlement.getFromUser()), settlement.getToUser().getId(),
+                getFullName(settlement.getToUser()), settlement.getAmount(),
+                settlement.getCurrency(), settlement.getNote(),
+                settlement.getRespondedAt() != null
+                        ? settlement.getRespondedAt()
+                        : settlement.getSettledAt()
+        );
+    }
+
+    private void includeTransaction(
+            Transaction transaction,
+            Map<Currency, Map<Long, BigDecimal>> balancesByCurrency,
+            Map<Long, User> usersById
+    ) {
+        if (transaction.getType() != TransactionType.EXPENSE) {
+            return;
+        }
+
+        if (transaction.getSplitType() == null
+                || transaction.getSplitType() == SplitType.NONE) {
+            return;
+        }
+
+        User payer = transaction.getPaidBy();
+
+        if (payer == null || transaction.getSplits().isEmpty()) {
+            return;
+        }
+
+        Currency currency = transaction.getCurrency();
+        Map<Long, BigDecimal> balances =
+                balancesByCurrency.computeIfAbsent(
+                        currency,
+                        ignored -> new HashMap<>()
+                );
+
+        usersById.put(payer.getId(), payer);
+        balances.merge(
+                payer.getId(),
+                transaction.getAmount(),
+                BigDecimal::add
+        );
+
+        for (TransactionSplit split : transaction.getSplits()) {
+            User participant = split.getUser();
+            usersById.put(participant.getId(), participant);
+            balances.merge(
+                    participant.getId(),
+                    split.getShareAmount().negate(),
+                    BigDecimal::add
+            );
+        }
+    }
+
+    private void includeSettlement(
+            JourneySettlement settlement,
+            Map<Currency, Map<Long, BigDecimal>> balancesByCurrency,
+            Map<Long, User> usersById
+    ) {
+        User fromUser = settlement.getFromUser();
+        User toUser = settlement.getToUser();
+        Currency currency = settlement.getCurrency();
+
+        usersById.put(fromUser.getId(), fromUser);
+        usersById.put(toUser.getId(), toUser);
+
+        Map<Long, BigDecimal> balances =
+                balancesByCurrency.computeIfAbsent(
+                        currency,
+                        ignored -> new HashMap<>()
+                );
+
+        balances.merge(
+                fromUser.getId(),
+                settlement.getAmount(),
+                BigDecimal::add
+        );
+        balances.merge(
+                toUser.getId(),
+                settlement.getAmount().negate(),
+                BigDecimal::add
+        );
+    }
+
+    private List<DebtResponse> createDebts(
+            Map<Currency, Map<Long, BigDecimal>> balancesByCurrency,
+            Map<Long, User> usersById
+    ) {
+        List<DebtResponse> debts = new ArrayList<>();
+
+        for (Map.Entry<Currency, Map<Long, BigDecimal>> currencyEntry
+                : balancesByCurrency.entrySet()) {
+            Currency currency = currencyEntry.getKey();
+            List<UserBalance> debtors = new ArrayList<>();
+            List<UserBalance> creditors = new ArrayList<>();
+
+            for (Map.Entry<Long, BigDecimal> balanceEntry
+                    : currencyEntry.getValue().entrySet()) {
+                BigDecimal balance = balanceEntry.getValue();
+                User user = usersById.get(balanceEntry.getKey());
+
+                if (balance.compareTo(BigDecimal.ZERO) < 0) {
+                    debtors.add(new UserBalance(
+                            user,
+                            balance.negate()
+                    ));
+                } else if (balance.compareTo(BigDecimal.ZERO) > 0) {
+                    creditors.add(new UserBalance(user, balance));
+                }
+            }
+
+            Comparator<UserBalance> byUserId =
+                    Comparator.comparing(
+                            entry -> entry.user().getId()
+                    );
+            debtors.sort(byUserId);
+            creditors.sort(byUserId);
+            debts.addAll(matchDebts(debtors, creditors, currency));
+        }
+
+        return debts;
+    }
+
+    private List<DebtResponse> matchDebts(
+            List<UserBalance> debtors,
+            List<UserBalance> creditors,
+            Currency currency
+    ) {
+        List<DebtResponse> debts = new ArrayList<>();
+        int debtorIndex = 0;
+        int creditorIndex = 0;
+
+        while (debtorIndex < debtors.size()
+                && creditorIndex < creditors.size()) {
+            UserBalance debtor = debtors.get(debtorIndex);
+            UserBalance creditor = creditors.get(creditorIndex);
+            BigDecimal payment = debtor.amount()
+                    .min(creditor.amount());
+
+            debts.add(new DebtResponse(
+                    debtor.user().getId(),
+                    getFullName(debtor.user()),
+                    debtor.user().getEmail(),
+                    creditor.user().getId(),
+                    getFullName(creditor.user()),
+                    creditor.user().getEmail(),
+                    payment,
+                    currency
+            ));
+
+            debtor.setAmount(debtor.amount().subtract(payment));
+            creditor.setAmount(
+                    creditor.amount().subtract(payment)
+            );
+
+            if (debtor.amount().compareTo(BigDecimal.ZERO) == 0) {
+                debtorIndex++;
+            }
+
+            if (creditor.amount().compareTo(BigDecimal.ZERO) == 0) {
+                creditorIndex++;
+            }
+        }
+
+        return debts;
+    }
+
+    private String getFullName(User user) {
+        return (
+                user.getFirstName()
+                + " "
+                + user.getLastName()
+        ).trim();
+    }
+
+    private static final class UserBalance {
+        private final User user;
+        private BigDecimal amount;
+
+        private UserBalance(User user, BigDecimal amount) {
+            this.user = user;
+            this.amount = amount;
+        }
+
+        private User user() {
+            return user;
+        }
+
+        private BigDecimal amount() {
+            return amount;
+        }
+
+        private void setAmount(BigDecimal amount) {
+            this.amount = amount;
+        }
+    }
+}
