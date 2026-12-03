@@ -4,11 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,300 +24,381 @@ import org.springframework.security.core.Authentication;
 import com.fortuneterm.journeyledger.dto.CreateSettlementRequest;
 import com.fortuneterm.journeyledger.dto.DebtResponse;
 import com.fortuneterm.journeyledger.dto.JourneyBalanceResponse;
+import com.fortuneterm.journeyledger.dto.RejectSettlementRequest;
 import com.fortuneterm.journeyledger.dto.SettlementResponse;
 import com.fortuneterm.journeyledger.entity.Journey;
 import com.fortuneterm.journeyledger.entity.JourneySettlement;
 import com.fortuneterm.journeyledger.entity.User;
 import com.fortuneterm.journeyledger.enums.Currency;
+import com.fortuneterm.journeyledger.enums.SettlementStatus;
 import com.fortuneterm.journeyledger.exception.InvalidCredentialsException;
 import com.fortuneterm.journeyledger.exception.InvalidSettlementException;
 import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-
-import com.fortuneterm.journeyledger.exception.SettlementNotFoundException;
-
 @ExtendWith(MockitoExtension.class)
 class JourneySettlementServiceTest {
 
-    @Mock
-    private JourneyRepository journeyRepository;
-
-    @Mock
-    private JourneySettlementRepository settlementRepository;
-
-    @Mock
-    private UserRepository userRepository;
-
-    @Mock
-    private JourneyShareService journeyShareService;
-
-    @Mock
-    private JourneyBalanceService journeyBalanceService;
-
-    @Mock
-    private Authentication authentication;
+    @Mock private JourneyRepository journeyRepository;
+    @Mock private JourneySettlementRepository settlementRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private JourneyShareService journeyShareService;
+    @Mock private JourneyBalanceService journeyBalanceService;
+    @Mock private Authentication authentication;
 
     @InjectMocks
     private JourneySettlementService settlementService;
 
     private Journey journey;
-    private User owner;
     private User debtor;
+    private User creditor;
+    private User outsider;
 
     @BeforeEach
     void setUp() {
-        owner = createUser(
-                1L,
-                "Nam",
-                "Ho",
-                "nam@example.com"
-        );
-
-        debtor = createUser(
-                2L,
-                "Friend",
-                "Two",
-                "friend@example.com"
-        );
+        debtor = createUser(1L, "Debtor", "One", "debtor@example.com");
+        creditor = createUser(2L, "Creditor", "Two", "creditor@example.com");
+        outsider = createUser(3L, "Other", "User", "other@example.com");
 
         journey = new Journey();
         journey.setId(10L);
         journey.setJourneyName("Vietnam Trip");
-        journey.setUser(owner);
-
-        when(authentication.getName())
-                .thenReturn(owner.getEmail());
-
-        when(userRepository.findByEmail(owner.getEmail()))
-                .thenReturn(Optional.of(owner));
-
-        when(journeyRepository.findById(10L))
-                .thenReturn(Optional.of(journey));
+        journey.setUser(creditor);
     }
 
     @Test
-    void createSettlement_shouldSettleEntireDebt() {
-        CreateSettlementRequest request =
-                createRequest("30.00", debtor.getId(), owner.getId());
+    void createSettlement_shouldCreatePendingPayment() {
+        prepareCreate("30.00", List.of());
+        CreateSettlementRequest request = createRequest("10.00");
+        request.setNote("Paid by Zelle");
 
-        prepareUsersAndDebt("30.00");
+        when(settlementRepository.save(any(JourneySettlement.class)))
+                .thenAnswer(invocation -> {
+                    JourneySettlement saved = invocation.getArgument(0);
+                    saved.setId(100L);
+                    return saved;
+                });
 
-        when(settlementRepository.save(
-                any(JourneySettlement.class)
-        )).thenAnswer(invocation -> {
-            JourneySettlement settlement =
-                    invocation.getArgument(0);
-
-            settlement.setId(100L);
-            return settlement;
-        });
-
-        SettlementResponse response =
-                settlementService.createSettlement(
-                        10L,
-                        request,
-                        authentication
-                );
+        SettlementResponse response = settlementService.createSettlement(
+                10L, request, authentication
+        );
 
         assertEquals(100L, response.getId());
+        assertEquals(SettlementStatus.PENDING, response.getStatus());
         assertEquals(debtor.getId(), response.getFromUserId());
-        assertEquals(owner.getId(), response.getToUserId());
-        assertEquals(
-                new BigDecimal("30.00"),
-                response.getAmount()
-        );
-        assertEquals(Currency.USD, response.getCurrency());
-        assertEquals(owner.getId(), response.getCreatedByUserId());
+        assertEquals(creditor.getId(), response.getToUserId());
+        assertEquals(new BigDecimal("10.00"), response.getAmount());
+        assertEquals("Paid by Zelle", response.getNote());
+        assertNotNull(response.getCreatedAt());
         assertNotNull(response.getSettledAt());
     }
 
     @Test
-    void createSettlement_shouldAllowPartialPayment() {
-        CreateSettlementRequest request =
-                createRequest("10.00", debtor.getId(), owner.getId());
-
-        prepareUsersAndDebt("30.00");
-
-        when(settlementRepository.save(
-                any(JourneySettlement.class)
-        )).thenAnswer(invocation -> {
-            JourneySettlement settlement =
-                    invocation.getArgument(0);
-
-            settlement.setId(101L);
-            return settlement;
-        });
-
-        SettlementResponse response =
-                settlementService.createSettlement(
-                        10L,
-                        request,
-                        authentication
-                );
-
-        assertEquals(
-                new BigDecimal("10.00"),
-                response.getAmount()
+    void createSettlement_shouldReserveExistingPendingAmount() {
+        JourneySettlement existingPending = createSettlement(
+                40L, "20.00", SettlementStatus.PENDING
         );
-    }
+        prepareCreate("30.00", List.of(existingPending));
 
-    @Test
-    void createSettlement_shouldRejectWhenNoDebtExists() {
-        CreateSettlementRequest request =
-                createRequest("10.00", debtor.getId(), owner.getId());
-
-        when(userRepository.findById(debtor.getId()))
-                .thenReturn(Optional.of(debtor));
-
-        when(userRepository.findById(owner.getId()))
-                .thenReturn(Optional.of(owner));
-
-        when(journeyBalanceService.getJourneyBalance(
-                10L,
-                authentication
-        )).thenReturn(
-                new JourneyBalanceResponse(
-                        10L,
-                        journey.getJourneyName(),
-                        List.of()
-                )
-        );
-
-        assertThrows(
+        InvalidSettlementException exception = assertThrows(
                 InvalidSettlementException.class,
                 () -> settlementService.createSettlement(
-                        10L,
-                        request,
-                        authentication
+                        10L, createRequest("15.00"), authentication
                 )
         );
 
-        verifyNoInteractions(settlementRepository);
-    }
-
-    @Test
-    void createSettlement_shouldRejectPaymentAboveDebt() {
-        CreateSettlementRequest request =
-                createRequest("50.00", debtor.getId(), owner.getId());
-
-        prepareUsersAndDebt("30.00");
-
-        InvalidSettlementException exception =
-                assertThrows(
-                        InvalidSettlementException.class,
-                        () -> settlementService.createSettlement(
-                                10L,
-                                request,
-                                authentication
-                        )
-                );
-
         assertEquals(
-                "Settlement amount cannot exceed the outstanding debt",
+                "Payment amount exceeds the debt still available after pending payments",
                 exception.getMessage()
         );
-
-        verifyNoInteractions(settlementRepository);
+        verify(settlementRepository, never())
+                .save(any(JourneySettlement.class));
     }
 
     @Test
-    void createSettlement_shouldRejectSameFromAndToUser() {
-        CreateSettlementRequest request =
-                createRequest("10.00", debtor.getId(), debtor.getId());
-
+    void createSettlement_shouldRejectWhenCurrentUserIsNotDebtor() {
+        prepareBase(creditor);
+        CreateSettlementRequest request = createRequest("10.00");
         when(userRepository.findById(debtor.getId()))
                 .thenReturn(Optional.of(debtor));
-
-        InvalidSettlementException exception =
-                assertThrows(
-                        InvalidSettlementException.class,
-                        () -> settlementService.createSettlement(
-                                10L,
-                                request,
-                                authentication
-                        )
-                );
-
-        assertEquals(
-                "A user cannot settle a debt with themselves",
-                exception.getMessage()
-        );
-
-        verifyNoInteractions(settlementRepository);
-        verifyNoInteractions(journeyBalanceService);
-    }
-
-    @Test
-    void createSettlement_shouldRejectUserWithoutEditAccess() {
-        CreateSettlementRequest request =
-                createRequest("10.00", debtor.getId(), owner.getId());
-
-        doThrow(new InvalidCredentialsException(
-                "You do not have permission to edit this journey"
-        )).when(journeyShareService)
-                .validateEditAccess(journey, owner);
+        when(userRepository.findById(creditor.getId()))
+                .thenReturn(Optional.of(creditor));
 
         assertThrows(
                 InvalidCredentialsException.class,
                 () -> settlementService.createSettlement(
-                        10L,
-                        request,
-                        authentication
+                        10L, request, authentication
                 )
         );
 
-        verifyNoInteractions(settlementRepository);
-        verifyNoInteractions(journeyBalanceService);
+        verify(settlementRepository, never())
+                .save(any(JourneySettlement.class));
     }
 
-    private void prepareUsersAndDebt(String debtAmount) {
+    @Test
+    void createSettlement_shouldRejectWhenNoDebtExists() {
+        prepareBase(debtor);
+        prepareParticipantUsers();
+        when(journeyBalanceService.getJourneyBalance(10L, authentication))
+                .thenReturn(new JourneyBalanceResponse(
+                        10L, journey.getJourneyName(), List.of()
+                ));
+
+        assertThrows(
+                InvalidSettlementException.class,
+                () -> settlementService.createSettlement(
+                        10L, createRequest("10.00"), authentication
+                )
+        );
+    }
+
+    @Test
+    void confirmSettlement_shouldAllowRecipientAndConfirmPayment() {
+        prepareBase(creditor);
+        JourneySettlement settlement = createSettlement(
+                50L, "10.00", SettlementStatus.PENDING
+        );
+        when(settlementRepository.findByIdAndJourney(50L, journey))
+                .thenReturn(Optional.of(settlement));
+        when(journeyBalanceService.getJourneyBalance(10L, authentication))
+                .thenReturn(balance("30.00"));
+        when(settlementRepository.save(settlement)).thenReturn(settlement);
+
+        SettlementResponse response = settlementService.confirmSettlement(
+                10L, 50L, authentication
+        );
+
+        assertEquals(SettlementStatus.CONFIRMED, response.getStatus());
+        assertEquals(creditor.getId(), response.getRespondedByUserId());
+        assertNotNull(response.getRespondedAt());
+    }
+
+    @Test
+    void confirmSettlement_shouldRejectDebtorOrOtherUser() {
+        prepareBase(debtor);
+        JourneySettlement settlement = createSettlement(
+                51L, "10.00", SettlementStatus.PENDING
+        );
+        when(settlementRepository.findByIdAndJourney(51L, journey))
+                .thenReturn(Optional.of(settlement));
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> settlementService.confirmSettlement(
+                        10L, 51L, authentication
+                )
+        );
+        verify(settlementRepository, never()).save(settlement);
+    }
+
+    @Test
+    void confirmSettlement_shouldRejectIfDebtChangedBelowPayment() {
+        prepareBase(creditor);
+        JourneySettlement settlement = createSettlement(
+                52L, "20.00", SettlementStatus.PENDING
+        );
+        when(settlementRepository.findByIdAndJourney(52L, journey))
+                .thenReturn(Optional.of(settlement));
+        when(journeyBalanceService.getJourneyBalance(10L, authentication))
+                .thenReturn(balance("10.00"));
+
+        assertThrows(
+                InvalidSettlementException.class,
+                () -> settlementService.confirmSettlement(
+                        10L, 52L, authentication
+                )
+        );
+        verify(settlementRepository, never()).save(settlement);
+    }
+
+    @Test
+    void rejectSettlement_shouldAllowRecipientAndKeepReason() {
+        prepareBase(creditor);
+        JourneySettlement settlement = createSettlement(
+                60L, "10.00", SettlementStatus.PENDING
+        );
+        when(settlementRepository.findByIdAndJourney(60L, journey))
+                .thenReturn(Optional.of(settlement));
+        when(settlementRepository.save(settlement)).thenReturn(settlement);
+
+        RejectSettlementRequest request = new RejectSettlementRequest();
+        request.setReason("Payment not received");
+
+        SettlementResponse response = settlementService.rejectSettlement(
+                10L, 60L, request, authentication
+        );
+
+        assertEquals(SettlementStatus.REJECTED, response.getStatus());
+        assertEquals("Payment not received", response.getRejectionReason());
+        assertEquals(creditor.getId(), response.getRespondedByUserId());
+    }
+
+    @Test
+    void rejectSettlement_shouldRequireReason() {
+        prepareBase(creditor);
+        JourneySettlement settlement = createSettlement(
+                61L, "10.00", SettlementStatus.PENDING
+        );
+        when(settlementRepository.findByIdAndJourney(61L, journey))
+                .thenReturn(Optional.of(settlement));
+
+        RejectSettlementRequest request = new RejectSettlementRequest();
+        request.setReason("   ");
+
+        assertThrows(
+                InvalidSettlementException.class,
+                () -> settlementService.rejectSettlement(
+                        10L, 61L, request, authentication
+                )
+        );
+        verify(settlementRepository, never()).save(settlement);
+    }
+
+    @Test
+    void cancelSettlement_shouldAllowDebtorAndPreserveRecord() {
+        prepareBase(debtor);
+        JourneySettlement settlement = createSettlement(
+                70L, "10.00", SettlementStatus.PENDING
+        );
+        when(settlementRepository.findByIdAndJourney(70L, journey))
+                .thenReturn(Optional.of(settlement));
+        when(settlementRepository.save(settlement)).thenReturn(settlement);
+
+        SettlementResponse response = settlementService.cancelSettlement(
+                10L, 70L, authentication
+        );
+
+        assertEquals(SettlementStatus.CANCELLED, response.getStatus());
+        assertEquals(debtor.getId(), response.getRespondedByUserId());
+        verify(settlementRepository).save(settlement);
+        verify(settlementRepository, never()).delete(settlement);
+    }
+
+    @Test
+    void cancelSettlement_shouldRejectRecipient() {
+        prepareBase(creditor);
+        JourneySettlement settlement = createSettlement(
+                71L, "10.00", SettlementStatus.PENDING
+        );
+        when(settlementRepository.findByIdAndJourney(71L, journey))
+                .thenReturn(Optional.of(settlement));
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> settlementService.cancelSettlement(
+                        10L, 71L, authentication
+                )
+        );
+        verify(settlementRepository, never()).save(settlement);
+    }
+
+    @Test
+    void statusChange_shouldRejectAlreadyProcessedPayment() {
+        prepareBase(creditor);
+        JourneySettlement settlement = createSettlement(
+                80L, "10.00", SettlementStatus.CONFIRMED
+        );
+        when(settlementRepository.findByIdAndJourney(80L, journey))
+                .thenReturn(Optional.of(settlement));
+
+        InvalidSettlementException exception = assertThrows(
+                InvalidSettlementException.class,
+                () -> settlementService.confirmSettlement(
+                        10L, 80L, authentication
+                )
+        );
+
+        assertEquals(
+                "Only a pending payment can be changed",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void getSettlements_shouldReturnPaymentHistory() {
+        prepareBase(creditor);
+        JourneySettlement confirmed = createSettlement(
+                90L, "10.00", SettlementStatus.CONFIRMED
+        );
+        confirmed.setRespondedBy(creditor);
+        confirmed.setRespondedAt(LocalDateTime.now());
+        when(settlementRepository.findByJourneyOrderBySettledAtDesc(journey))
+                .thenReturn(List.of(confirmed));
+
+        List<SettlementResponse> history = settlementService.getSettlements(
+                10L, authentication
+        );
+
+        assertEquals(1, history.size());
+        assertEquals(SettlementStatus.CONFIRMED, history.get(0).getStatus());
+    }
+
+    private void prepareCreate(
+            String debtAmount,
+            List<JourneySettlement> pending
+    ) {
+        prepareBase(debtor);
+        prepareParticipantUsers();
+        when(journeyBalanceService.getJourneyBalance(10L, authentication))
+                .thenReturn(balance(debtAmount));
+        when(settlementRepository.findByJourneyAndStatus(
+                journey, SettlementStatus.PENDING
+        )).thenReturn(pending);
+    }
+
+    private void prepareBase(User currentUser) {
+        when(authentication.getName()).thenReturn(currentUser.getEmail());
+        when(userRepository.findByEmail(currentUser.getEmail()))
+                .thenReturn(Optional.of(currentUser));
+        when(journeyRepository.findById(10L))
+                .thenReturn(Optional.of(journey));
+    }
+
+    private void prepareParticipantUsers() {
         when(userRepository.findById(debtor.getId()))
                 .thenReturn(Optional.of(debtor));
+        when(userRepository.findById(creditor.getId()))
+                .thenReturn(Optional.of(creditor));
+    }
 
-        when(userRepository.findById(owner.getId()))
-                .thenReturn(Optional.of(owner));
-
+    private JourneyBalanceResponse balance(String amount) {
         DebtResponse debt = new DebtResponse(
-                debtor.getId(),
-                getFullName(debtor),
-                debtor.getEmail(),
-                owner.getId(),
-                getFullName(owner),
-                owner.getEmail(),
-                new BigDecimal(debtAmount),
-                Currency.USD
+                debtor.getId(), fullName(debtor), debtor.getEmail(),
+                creditor.getId(), fullName(creditor), creditor.getEmail(),
+                new BigDecimal(amount), Currency.USD
         );
-
-        when(journeyBalanceService.getJourneyBalance(
-                10L,
-                authentication
-        )).thenReturn(
-                new JourneyBalanceResponse(
-                        10L,
-                        journey.getJourneyName(),
-                        List.of(debt)
-                )
+        return new JourneyBalanceResponse(
+                10L, journey.getJourneyName(), List.of(debt)
         );
     }
 
-    private CreateSettlementRequest createRequest(
-            String amount,
-            Long fromUserId,
-            Long toUserId
-    ) {
-        CreateSettlementRequest request =
-                new CreateSettlementRequest();
-
-        request.setFromUserId(fromUserId);
-        request.setToUserId(toUserId);
+    private CreateSettlementRequest createRequest(String amount) {
+        CreateSettlementRequest request = new CreateSettlementRequest();
+        request.setFromUserId(debtor.getId());
+        request.setToUserId(creditor.getId());
         request.setAmount(new BigDecimal(amount));
         request.setCurrency(Currency.USD);
-
         return request;
+    }
+
+    private JourneySettlement createSettlement(
+            Long id,
+            String amount,
+            SettlementStatus status
+    ) {
+        JourneySettlement settlement = new JourneySettlement();
+        settlement.setId(id);
+        settlement.setJourney(journey);
+        settlement.setFromUser(debtor);
+        settlement.setToUser(creditor);
+        settlement.setAmount(new BigDecimal(amount));
+        settlement.setCurrency(Currency.USD);
+        settlement.setStatus(status);
+        settlement.setCreatedBy(debtor);
+        settlement.setCreatedAt(LocalDateTime.now());
+        settlement.setSettledAt(LocalDateTime.now());
+        return settlement;
     }
 
     private User createUser(
@@ -326,128 +408,14 @@ class JourneySettlementServiceTest {
             String email
     ) {
         User user = new User();
-
         user.setId(id);
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setEmail(email);
-
         return user;
     }
 
-    private String getFullName(User user) {
-        return (
-                user.getFirstName()
-                + " "
-                + user.getLastName()
-        ).trim();
-    }
-
-    @Test
-    void deleteSettlement_shouldAllowJourneyOwner() {
-        JourneySettlement settlement = createSettlementEntity(
-                debtor
-        );
-
-        when(settlementRepository.findByIdAndJourney(
-                1L,
-                journey
-        )).thenReturn(Optional.of(settlement));
-
-        settlementService.deleteSettlement(
-                10L,
-                1L,
-                authentication
-        );
-
-        verify(settlementRepository).delete(settlement);
-    }
-
-    @Test
-    void deleteSettlement_shouldAllowSettlementCreator() {
-        journey.setUser(debtor);
-
-        JourneySettlement settlement = createSettlementEntity(
-                owner
-        );
-
-        when(settlementRepository.findByIdAndJourney(
-                1L,
-                journey
-        )).thenReturn(Optional.of(settlement));
-
-        settlementService.deleteSettlement(
-                10L,
-                1L,
-                authentication
-        );
-
-        verify(settlementRepository).delete(settlement);
-    }
-
-    @Test
-    void deleteSettlement_shouldRejectUnrelatedEditor() {
-        User anotherOwner = createUser(
-                3L,
-                "Another",
-                "Owner",
-                "another@example.com"
-        );
-
-        journey.setUser(anotherOwner);
-
-        JourneySettlement settlement = createSettlementEntity(
-                debtor
-        );
-
-        when(settlementRepository.findByIdAndJourney(
-                1L,
-                journey
-        )).thenReturn(Optional.of(settlement));
-
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> settlementService.deleteSettlement(
-                        10L,
-                        1L,
-                        authentication
-                )
-        );
-
-        verify(settlementRepository, never())
-                .delete(settlement);
-    }
-
-    @Test
-    void deleteSettlement_shouldRejectMissingSettlement() {
-        when(settlementRepository.findByIdAndJourney(
-                999L,
-                journey
-        )).thenReturn(Optional.empty());
-
-        assertThrows(
-                SettlementNotFoundException.class,
-                () -> settlementService.deleteSettlement(
-                        10L,
-                        999L,
-                        authentication
-                )
-        );
-    }
-
-    private JourneySettlement createSettlementEntity(
-        User createdBy
-    ) {
-        JourneySettlement settlement = new JourneySettlement();
-
-        settlement.setId(1L);
-        settlement.setJourney(journey);
-        settlement.setFromUser(debtor);
-        settlement.setToUser(owner);
-        settlement.setAmount(new BigDecimal("100000.00"));
-        settlement.setCurrency(Currency.VND);
-        settlement.setCreatedBy(createdBy);
-
-        return settlement;
+    private String fullName(User user) {
+        return (user.getFirstName() + " " + user.getLastName()).trim();
     }
 }

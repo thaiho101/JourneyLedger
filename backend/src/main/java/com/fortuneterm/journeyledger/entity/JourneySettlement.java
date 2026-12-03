@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.fortuneterm.journeyledger.enums.Currency;
+import com.fortuneterm.journeyledger.enums.SettlementStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -53,10 +55,51 @@ public class JourneySettlement {
     @Column(name = "currency", nullable = false)
     private Currency currency;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    private SettlementStatus status = SettlementStatus.PENDING;
+
+    @Column(name = "note", length = 500)
+    private String note;
+
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_user_id", nullable = false)
     private User createdBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "responded_by_user_id")
+    private User respondedBy;
+
+    /*
+     * The date/time when the payer says the real-world payment happened.
+     * The existing column name is preserved for backward compatibility.
+     */
     @Column(name = "settled_at", nullable = false)
     private LocalDateTime settledAt;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    @Column(name = "responded_at")
+    private LocalDateTime respondedAt;
+
+    @PrePersist
+    private void applyDefaults() {
+        LocalDateTime now = LocalDateTime.now();
+
+        if (status == null) {
+            status = SettlementStatus.PENDING;
+        }
+
+        if (createdAt == null) {
+            createdAt = now;
+        }
+
+        if (settledAt == null) {
+            settledAt = now;
+        }
+    }
 }

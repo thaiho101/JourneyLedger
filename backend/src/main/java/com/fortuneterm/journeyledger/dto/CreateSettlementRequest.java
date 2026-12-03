@@ -8,6 +8,7 @@ import com.fortuneterm.journeyledger.enums.Currency;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -28,8 +29,9 @@ public class CreateSettlementRequest {
     @NotNull(message = "Currency is required")
     private Currency currency;
 
-    @PastOrPresent(
-        message = "Settlement time cannot be in the future"
-    )
+    @PastOrPresent(message = "Payment time cannot be in the future")
     private LocalDateTime settledAt;
+
+    @Size(max = 500, message = "Note cannot exceed 500 characters")
+    private String note;
 }

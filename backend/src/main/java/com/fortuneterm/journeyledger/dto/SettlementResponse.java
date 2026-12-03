@@ -4,12 +4,15 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.fortuneterm.journeyledger.enums.Currency;
+import com.fortuneterm.journeyledger.enums.SettlementStatus;
 
-import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
-@AllArgsConstructor
+@Setter
+@NoArgsConstructor
 public class SettlementResponse {
 
     private Long id;
@@ -24,9 +27,51 @@ public class SettlementResponse {
 
     private BigDecimal amount;
     private Currency currency;
+    private SettlementStatus status;
+
+    private String note;
+    private String rejectionReason;
 
     private Long createdByUserId;
     private String createdByUserName;
 
+    private Long respondedByUserId;
+    private String respondedByUserName;
+
     private LocalDateTime settledAt;
+    private LocalDateTime createdAt;
+    private LocalDateTime respondedAt;
+
+    /*
+     * Temporary compatibility constructor for the existing service.
+     * It can be removed after JourneySettlementService is upgraded.
+     */
+    public SettlementResponse(
+            Long id,
+            Long fromUserId,
+            String fromUserName,
+            String fromUserEmail,
+            Long toUserId,
+            String toUserName,
+            String toUserEmail,
+            BigDecimal amount,
+            Currency currency,
+            Long createdByUserId,
+            String createdByUserName,
+            LocalDateTime settledAt
+    ) {
+        this.id = id;
+        this.fromUserId = fromUserId;
+        this.fromUserName = fromUserName;
+        this.fromUserEmail = fromUserEmail;
+        this.toUserId = toUserId;
+        this.toUserName = toUserName;
+        this.toUserEmail = toUserEmail;
+        this.amount = amount;
+        this.currency = currency;
+        this.status = SettlementStatus.PENDING;
+        this.createdByUserId = createdByUserId;
+        this.createdByUserName = createdByUserName;
+        this.settledAt = settledAt;
+    }
 }

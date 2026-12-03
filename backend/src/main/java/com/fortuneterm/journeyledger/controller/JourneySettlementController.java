@@ -13,10 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fortuneterm.journeyledger.dto.CreateSettlementRequest;
+import com.fortuneterm.journeyledger.dto.RejectSettlementRequest;
 import com.fortuneterm.journeyledger.dto.SettlementResponse;
 import com.fortuneterm.journeyledger.service.JourneySettlementService;
-
-import org.springframework.web.bind.annotation.DeleteMapping;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,16 +33,13 @@ public class JourneySettlementController {
             @Valid @RequestBody CreateSettlementRequest request,
             Authentication authentication
     ) {
-        SettlementResponse response =
-                settlementService.createSettlement(
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(settlementService.createSettlement(
                         journeyId,
                         request,
                         authentication
-                );
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(response);
+                ));
     }
 
     @GetMapping
@@ -59,18 +55,50 @@ public class JourneySettlementController {
         );
     }
 
-    @DeleteMapping("/{settlementId}")
-    public ResponseEntity<Void> deleteSettlement(
+    @PostMapping("/{settlementId}/confirm")
+    public ResponseEntity<SettlementResponse> confirmSettlement(
             @PathVariable Long journeyId,
             @PathVariable Long settlementId,
             Authentication authentication
     ) {
-        settlementService.deleteSettlement(
-                journeyId,
-                settlementId,
-                authentication
+        return ResponseEntity.ok(
+                settlementService.confirmSettlement(
+                        journeyId,
+                        settlementId,
+                        authentication
+                )
         );
+    }
 
-        return ResponseEntity.noContent().build();
+    @PostMapping("/{settlementId}/reject")
+    public ResponseEntity<SettlementResponse> rejectSettlement(
+            @PathVariable Long journeyId,
+            @PathVariable Long settlementId,
+            @Valid @RequestBody RejectSettlementRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                settlementService.rejectSettlement(
+                        journeyId,
+                        settlementId,
+                        request,
+                        authentication
+                )
+        );
+    }
+
+    @PostMapping("/{settlementId}/cancel")
+    public ResponseEntity<SettlementResponse> cancelSettlement(
+            @PathVariable Long journeyId,
+            @PathVariable Long settlementId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                settlementService.cancelSettlement(
+                        journeyId,
+                        settlementId,
+                        authentication
+                )
+        );
     }
 }

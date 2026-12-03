@@ -15,20 +15,20 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fortuneterm.journeyledger.dto.DebtResponse;
 import com.fortuneterm.journeyledger.dto.JourneyBalanceResponse;
 import com.fortuneterm.journeyledger.entity.Journey;
+import com.fortuneterm.journeyledger.entity.JourneySettlement;
 import com.fortuneterm.journeyledger.entity.Transaction;
 import com.fortuneterm.journeyledger.entity.TransactionSplit;
 import com.fortuneterm.journeyledger.entity.User;
 import com.fortuneterm.journeyledger.enums.Currency;
+import com.fortuneterm.journeyledger.enums.SettlementStatus;
 import com.fortuneterm.journeyledger.enums.SplitType;
 import com.fortuneterm.journeyledger.enums.TransactionType;
 import com.fortuneterm.journeyledger.exception.JourneyIdNotFoundException;
 import com.fortuneterm.journeyledger.exception.UserNotFoundException;
 import com.fortuneterm.journeyledger.repository.JourneyRepository;
+import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
 import com.fortuneterm.journeyledger.repository.TransactionRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
-
-import com.fortuneterm.journeyledger.entity.JourneySettlement;
-import com.fortuneterm.journeyledger.repository.JourneySettlementRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,7 +40,7 @@ public class JourneyBalanceService {
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
     private final JourneyShareService journeyShareService;
-    private final JourneySettlementRepository journeySettlementRepository;
+    private final JourneySettlementRepository settlementRepository;
 
     @Transactional(readOnly = true)
     public JourneyBalanceResponse getJourneyBalance(
@@ -59,20 +59,14 @@ public class JourneyBalanceService {
                                 "Journey not found"
                         ));
 
-        journeyShareService.validateReadAccess(
-                journey,
-                currentUser
-        );
-
-        List<Transaction> transactions =
-                transactionRepository.findByJourney(journey);
+        journeyShareService.validateReadAccess(journey, currentUser);
 
         Map<Currency, Map<Long, BigDecimal>> balancesByCurrency =
                 new EnumMap<>(Currency.class);
-
         Map<Long, User> usersById = new HashMap<>();
 
-        for (Transaction transaction : transactions) {
+        for (Transaction transaction
+                : transactionRepository.findByJourney(journey)) {
             includeTransaction(
                     transaction,
                     balancesByCurrency,
@@ -80,26 +74,28 @@ public class JourneyBalanceService {
             );
         }
 
-        List<JourneySettlement> settlements =
-        journeySettlementRepository.findByJourney(journey);
-
-        for (JourneySettlement settlement : settlements) {
-            includeSettlement(
-                    settlement,
-                    balancesByCurrency,
-                    usersById
-            );
+        for (JourneySettlement settlement
+                : settlementRepository.findByJourney(journey)) {
+            /*
+             * Null means a legacy settlement created before statuses
+             * existed. Those records were already final, so they remain
+             * equivalent to CONFIRMED.
+             */
+            if (settlement.getStatus() == null
+                    || settlement.getStatus()
+                            == SettlementStatus.CONFIRMED) {
+                includeSettlement(
+                        settlement,
+                        balancesByCurrency,
+                        usersById
+                );
+            }
         }
-
-        List<DebtResponse> debts = createDebts(
-                balancesByCurrency,
-                usersById
-        );
 
         return new JourneyBalanceResponse(
                 journey.getId(),
                 journey.getJourneyName(),
-                debts
+                createDebts(balancesByCurrency, usersById)
         );
     }
 
@@ -124,7 +120,6 @@ public class JourneyBalanceService {
         }
 
         Currency currency = transaction.getCurrency();
-
         Map<Long, BigDecimal> balances =
                 balancesByCurrency.computeIfAbsent(
                         currency,
@@ -132,7 +127,6 @@ public class JourneyBalanceService {
                 );
 
         usersById.put(payer.getId(), payer);
-
         balances.merge(
                 payer.getId(),
                 transaction.getAmount(),
@@ -141,9 +135,7 @@ public class JourneyBalanceService {
 
         for (TransactionSplit split : transaction.getSplits()) {
             User participant = split.getUser();
-
             usersById.put(participant.getId(), participant);
-
             balances.merge(
                     participant.getId(),
                     split.getShareAmount().negate(),
@@ -153,9 +145,9 @@ public class JourneyBalanceService {
     }
 
     private void includeSettlement(
-        JourneySettlement settlement,
-        Map<Currency, Map<Long, BigDecimal>> balancesByCurrency,
-        Map<Long, User> usersById
+            JourneySettlement settlement,
+            Map<Currency, Map<Long, BigDecimal>> balancesByCurrency,
+            Map<Long, User> usersById
     ) {
         User fromUser = settlement.getFromUser();
         User toUser = settlement.getToUser();
@@ -175,7 +167,6 @@ public class JourneyBalanceService {
                 settlement.getAmount(),
                 BigDecimal::add
         );
-
         balances.merge(
                 toUser.getId(),
                 settlement.getAmount().negate(),
@@ -191,15 +182,12 @@ public class JourneyBalanceService {
 
         for (Map.Entry<Currency, Map<Long, BigDecimal>> currencyEntry
                 : balancesByCurrency.entrySet()) {
-
             Currency currency = currencyEntry.getKey();
-
             List<UserBalance> debtors = new ArrayList<>();
             List<UserBalance> creditors = new ArrayList<>();
 
             for (Map.Entry<Long, BigDecimal> balanceEntry
                     : currencyEntry.getValue().entrySet()) {
-
                 BigDecimal balance = balanceEntry.getValue();
                 User user = usersById.get(balanceEntry.getKey());
 
@@ -209,10 +197,7 @@ public class JourneyBalanceService {
                             balance.negate()
                     ));
                 } else if (balance.compareTo(BigDecimal.ZERO) > 0) {
-                    creditors.add(new UserBalance(
-                            user,
-                            balance
-                    ));
+                    creditors.add(new UserBalance(user, balance));
                 }
             }
 
@@ -220,15 +205,9 @@ public class JourneyBalanceService {
                     Comparator.comparing(
                             entry -> entry.user().getId()
                     );
-
             debtors.sort(byUserId);
             creditors.sort(byUserId);
-
-            debts.addAll(matchDebts(
-                    debtors,
-                    creditors,
-                    currency
-            ));
+            debts.addAll(matchDebts(debtors, creditors, currency));
         }
 
         return debts;
@@ -240,16 +219,13 @@ public class JourneyBalanceService {
             Currency currency
     ) {
         List<DebtResponse> debts = new ArrayList<>();
-
         int debtorIndex = 0;
         int creditorIndex = 0;
 
         while (debtorIndex < debtors.size()
                 && creditorIndex < creditors.size()) {
-
             UserBalance debtor = debtors.get(debtorIndex);
             UserBalance creditor = creditors.get(creditorIndex);
-
             BigDecimal payment = debtor.amount()
                     .min(creditor.amount());
 
@@ -264,10 +240,7 @@ public class JourneyBalanceService {
                     currency
             ));
 
-            debtor.setAmount(
-                    debtor.amount().subtract(payment)
-            );
-
+            debtor.setAmount(debtor.amount().subtract(payment));
             creditor.setAmount(
                     creditor.amount().subtract(payment)
             );
