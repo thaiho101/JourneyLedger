@@ -634,6 +634,95 @@ tbody tr:nth-child(even) {
     min-width: 120px;
 }
 
+.add-transaction-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin: 14px 0 10px;
+    padding: 18px 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.add-transaction-toolbar h2 {
+    margin: 0;
+    color: #334155;
+    font-size: 21px;
+}
+
+.add-transaction-toolbar p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.add-transaction-button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.transaction-type-selector {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 5px;
+    background: #f1f5f9;
+    border-radius: 12px;
+}
+
+.transaction-type-selector button {
+    padding: 10px 14px;
+    color: #475569;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.transaction-type-selector button.active {
+    color: #ffffff;
+    background: linear-gradient(135deg, #1677e8, #23b5db);
+    box-shadow: 0 4px 10px rgba(22, 119, 232, 0.2);
+}
+
+.transaction-amount-input {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.transaction-amount-input:focus-within {
+    border-color: #1686e8;
+    box-shadow: 0 0 0 3px rgba(22, 134, 232, 0.12);
+}
+
+.transaction-amount-input span {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    color: #475569;
+    background: #f1f5f9;
+    border-right: 1px solid #cbd5e1;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.transaction-amount-input input {
+    flex: 1;
+    border: none;
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+}
+
 @media (max-width: 768px) {
     .page-container {
         max-width: 1200px;
@@ -840,5 +929,15 @@ tbody tr:nth-child(even) {
     .transaction-modal-footer button {
         flex: 1;
         min-width: 0;
+    }
+
+    .add-transaction-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 16px;
+    }
+
+    .add-transaction-button {
+        width: 100%;
     }
 }
