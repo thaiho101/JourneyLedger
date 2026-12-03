@@ -310,6 +310,203 @@ tbody tr:nth-child(even) {
     transform: translateY(-5%);
 }
 
+/* Journey balance */
+
+.balance-modal {
+    width: min(760px, 94vw);
+}
+
+.balance-modal-body {
+    overflow-y: auto;
+    padding: 22px 24px 26px;
+}
+
+.balance-modal-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.balance-eyebrow {
+    margin: 0 0 3px;
+    color: #1686e8;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.balance-modal-summary p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.balance-status {
+    flex-shrink: 0;
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.balance-status.open {
+    color: #9a3412;
+    background: #ffedd5;
+}
+
+.balance-status.settled {
+    color: #047857;
+    background: #d1fae5;
+}
+
+.debt-list {
+    display: grid;
+    gap: 10px;
+}
+
+.debt-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+    padding: 14px 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+}
+
+.debt-person {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.debt-person > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.debt-person small {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.debt-person strong {
+    overflow: hidden;
+    color: #1e293b;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.debt-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 50%;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.debtor-avatar {
+    color: #c2410c;
+    background: #ffedd5;
+}
+
+.recipient-avatar {
+    color: #047857;
+    background: #d1fae5;
+}
+
+.debt-recipient {
+    justify-content: flex-end;
+}
+
+.debt-payment {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #1686e8;
+}
+
+.debt-payment strong {
+    color: #0f172a;
+    font-size: 17px;
+}
+
+.debt-payment span {
+    font-size: 22px;
+}
+
+.balance-message,
+.balance-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 82px;
+    padding: 15px;
+    color: #64748b;
+    background: #f8fafc;
+    border-radius: 13px;
+}
+
+.balance-error {
+    color: #b91c1c;
+    background: #fef2f2;
+}
+
+.balance-error button {
+    padding: 7px 11px;
+    color: #b91c1c;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.balance-empty {
+    justify-content: flex-start;
+    color: #047857;
+    background: #ecfdf5;
+}
+
+.balance-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    color: #ffffff;
+    background: #10b981;
+    border-radius: 50%;
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.balance-empty strong {
+    display: block;
+    color: #065f46;
+}
+
+.balance-empty p {
+    margin: 3px 0 0;
+    color: #047857;
+    font-size: 13px;
+}
+
 /* Expense splitting */
 
 .transaction-form > .btn-primary {
@@ -880,6 +1077,40 @@ tbody tr:nth-child(even) {
     .category-amount,
     .category-percentage {
         text-align: right;
+    }
+
+    .balance-modal {
+        width: 100%;
+        min-height: 100dvh;
+    }
+
+    .balance-modal-body {
+        padding: 18px;
+    }
+
+    .balance-modal-summary {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .debt-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .debt-payment {
+        justify-content: center;
+        padding: 8px 0;
+        border-top: 1px dashed #cbd5e1;
+        border-bottom: 1px dashed #cbd5e1;
+    }
+
+    .debt-payment span {
+        transform: rotate(90deg);
+    }
+
+    .debt-recipient {
+        justify-content: flex-start;
     }
 
     .split-controls {

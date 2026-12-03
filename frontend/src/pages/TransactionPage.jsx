@@ -4,6 +4,7 @@ import { createTransaction, deleteTransaction, getCategorySummary, getTransactio
 import { useNavigate } from "react-router-dom";
 import { getJourneyById } from "../services/journeyService";
 import { getJourneyParticipants } from "../services/journeyShareService";
+import { getJourneyBalance } from "../services/balanceService";
 import "../styles/TransactionPage.css";
 import "../styles/Common.css";
 import AppLayout from "../components/AppLayout";
@@ -39,6 +40,7 @@ function TransactionPage() {
     const [category, setCategory] = useState("");
     const [description, setDescription] = useState("...");
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [isBalanceModalOpen, setIsBalanceModalOpen] = useState(false);
     const [newTransactionType, setNewTransactionType] = useState("EXPENSE");
     const [newTransactionAmount, setNewTransactionAmount] = useState("");
 
@@ -60,6 +62,9 @@ function TransactionPage() {
 
     const [categorySummary, setCategorySummary] = useState([]);
     const [participants, setParticipants] = useState([]);
+    const [journeyDebts, setJourneyDebts] = useState([]);
+    const [balanceLoading, setBalanceLoading] = useState(true);
+    const [balanceError, setBalanceError] = useState("");
 
     const [paidByUserId, setPaidByUserId] = useState("");
     const [splitType, setSplitType] = useState("NONE");
@@ -94,6 +99,8 @@ function TransactionPage() {
                 const participantData = await getJourneyParticipants(journeyId);
                 setParticipants(participantData);
 
+                await refreshJourneyBalance();
+
             } catch (error) {
                 localStorage.removeItem("authToken");
                 navigate("/login");
@@ -105,7 +112,7 @@ function TransactionPage() {
     }, [journeyId, navigate]);
 
     useEffect(() => {
-        if (editingTransactionId === null && !isAddModalOpen) {
+        if (editingTransactionId === null && !isAddModalOpen && !isBalanceModalOpen) {
             return;
         }
 
@@ -114,7 +121,9 @@ function TransactionPage() {
 
         function handleKeyDown(event) {
             if (event.key === "Escape") {
-                if (isAddModalOpen) {
+                if (isBalanceModalOpen) {
+                    setIsBalanceModalOpen(false);
+                } else if (isAddModalOpen) {
                     closeAddTransactionModal();
                 } else {
                     closeEditModal();
@@ -128,11 +137,31 @@ function TransactionPage() {
             document.body.style.overflow = previousOverflow;
             window.removeEventListener("keydown", handleKeyDown);
         };
-    }, [editingTransactionId, isAddModalOpen]);
+    }, [editingTransactionId, isAddModalOpen, isBalanceModalOpen]);
 
     async function refreshCategorySummary() {
         const summaryData = await getCategorySummary(journeyId);
         setCategorySummary(summaryData);
+    }
+
+    async function refreshJourneyBalance() {
+        try {
+            setBalanceLoading(true);
+            setBalanceError("");
+
+            const balanceData = await getJourneyBalance(journeyId);
+            setJourneyDebts(balanceData.debts || []);
+        } catch (error) {
+            console.error("Load journey balance failed:", error);
+            setBalanceError("Balance could not be loaded.");
+        } finally {
+            setBalanceLoading(false);
+        }
+    }
+
+    async function openBalanceModal() {
+        setIsBalanceModalOpen(true);
+        await refreshJourneyBalance();
     }
 
     async function handleLogout(event) {
@@ -266,6 +295,7 @@ function TransactionPage() {
 
             setTransactions(updatedTransactions);
             await refreshCategorySummary();
+            await refreshJourneyBalance();
             closeAddTransactionModal();
             alert("✅ Transaction added successfully!");
         } catch (error) {
@@ -285,6 +315,7 @@ function TransactionPage() {
             setTransactions(transactions.filter(transaction => transaction.id !== transactionId));
 
             await refreshCategorySummary();
+            await refreshJourneyBalance();
 
             alert("✅ Transaction deleted successfully!");
         } catch (error) {
@@ -497,6 +528,7 @@ function TransactionPage() {
             setTransactions(transactions.map(t => t.id === transactionId ? updatedTransaction : t));
 
             await refreshCategorySummary();
+            await refreshJourneyBalance();
 
             closeEditModal();
             setCategory("");
@@ -633,7 +665,8 @@ function TransactionPage() {
 
 
     return (
-        <AppLayout title={
+        <AppLayout
+        title={
             <span className="journey-header-title">
                 <button className="back-to-journeys-btn" onClick={() => navigate(-1)}><MdArrowBackIosNew /></button>
                 <span className="journey-name">{journeyName}</span>
@@ -642,7 +675,20 @@ function TransactionPage() {
                     {DisplayDate(fromDate)} - {DisplayDate(toDate)}
                 </span>
             </span>
-        }>
+        }
+        headerActions={
+            <button
+                type="button"
+                className="balance-trigger-button"
+                onClick={openBalanceModal}
+            >
+                <span>Trip Balance</span>
+                {!balanceLoading && !balanceError && journeyDebts.length > 0 && (
+                    <span className="balance-trigger-badge">{journeyDebts.length}</span>
+                )}
+            </button>
+        }
+        >
         <div className="page-container">
 
             <div className="summary-card">
@@ -719,6 +765,110 @@ function TransactionPage() {
                     + Add Transaction
                 </button>
             </div>
+
+            {isBalanceModalOpen && (
+                <div
+                    className="transaction-modal-backdrop"
+                    role="presentation"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            setIsBalanceModalOpen(false);
+                        }
+                    }}
+                >
+                    <section
+                        className="transaction-modal balance-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="balance-modal-title"
+                    >
+                        <div className="transaction-modal-header">
+                            <div>
+                                <p className="transaction-modal-eyebrow">Trip balance</p>
+                                <h2 id="balance-modal-title">Who owes whom</h2>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="transaction-modal-close"
+                                onClick={() => setIsBalanceModalOpen(false)}
+                                aria-label="Close trip balance"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="balance-modal-body">
+                            <div className="balance-modal-summary">
+                                <p>Suggested payments after all expenses are combined and simplified.</p>
+                                {!balanceLoading && !balanceError && (
+                                    <span className={`balance-status ${journeyDebts.length === 0 ? "settled" : "open"}`}>
+                                        {journeyDebts.length === 0
+                                            ? "All settled up"
+                                            : `${journeyDebts.length} payment${journeyDebts.length === 1 ? "" : "s"}`}
+                                    </span>
+                                )}
+                            </div>
+
+                            {balanceLoading ? (
+                                <div className="balance-message">Calculating trip balances…</div>
+                            ) : balanceError ? (
+                                <div className="balance-message balance-error">
+                                    <span>{balanceError}</span>
+                                    <button type="button" onClick={refreshJourneyBalance}>Try again</button>
+                                </div>
+                            ) : journeyDebts.length === 0 ? (
+                                <div className="balance-empty">
+                                    <span className="balance-empty-icon">✓</span>
+                                    <div>
+                                        <strong>Everyone is settled up</strong>
+                                        <p>There are no outstanding payments for this journey.</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="debt-list">
+                                    {journeyDebts.map((debt) => (
+                                        <article
+                                            className="debt-row"
+                                            key={`${debt.fromUserId}-${debt.toUserId}-${debt.currency}`}
+                                        >
+                                            <div className="debt-person">
+                                                <span className="debt-avatar debtor-avatar">
+                                                    {debt.fromUserName?.trim().charAt(0).toUpperCase() || "?"}
+                                                </span>
+                                                <div>
+                                                    <small>Owes</small>
+                                                    <strong>{debt.fromUserName}</strong>
+                                                </div>
+                                            </div>
+
+                                            <div className="debt-payment">
+                                                <strong>
+                                                    {Number(debt.amount).toLocaleString("en-US", {
+                                                        minimumFractionDigits: 2,
+                                                        maximumFractionDigits: 2,
+                                                    })} {debt.currency}
+                                                </strong>
+                                                <span aria-hidden="true">→</span>
+                                            </div>
+
+                                            <div className="debt-person debt-recipient">
+                                                <span className="debt-avatar recipient-avatar">
+                                                    {debt.toUserName?.trim().charAt(0).toUpperCase() || "?"}
+                                                </span>
+                                                <div>
+                                                    <small>Gets back</small>
+                                                    <strong>{debt.toUserName}</strong>
+                                                </div>
+                                            </div>
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                </div>
+            )}
 
             {isAddModalOpen && (
                 <div
