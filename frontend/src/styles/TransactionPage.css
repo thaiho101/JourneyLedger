@@ -535,6 +535,24 @@ tbody tr:nth-child(even) {
     gap: 9px;
 }
 
+.split-explanation {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 18px;
+    padding: 12px 14px;
+    color: #475569;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+.split-explanation strong {
+    color: #1e3a5f;
+    font-size: 14px;
+}
+
 .edit-participant-row {
     display: flex;
     align-items: center;
@@ -603,6 +621,23 @@ tbody tr:nth-child(even) {
     width: 115px;
     box-sizing: border-box;
     text-align: right;
+}
+
+.equal-share-amount {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+}
+
+.equal-share-amount small {
+    color: #64748b;
+    font-size: 11px;
+}
+
+.equal-share-amount strong {
+    color: #1677d2;
+    font-size: 14px;
 }
 
 .edit-split-total {
@@ -903,6 +938,11 @@ tbody tr:nth-child(even) {
     .edit-participant-row {
         align-items: stretch;
         flex-direction: column;
+    }
+
+    .equal-share-amount {
+        align-items: flex-start;
+        padding-left: 29px;
     }
 
     .edit-exact-amount {

@@ -870,7 +870,7 @@ function TransactionPage() {
                                             <div className="edit-split-content">
                                                 <div className="edit-split-settings">
                                                     <div className="modal-form-row">
-                                                        <label htmlFor="new-paid-by">Paid by</label>
+                                                        <label htmlFor="new-paid-by">Who paid the full bill?</label>
                                                         <select
                                                             id="new-paid-by"
                                                             value={paidByUserId}
@@ -898,15 +898,44 @@ function TransactionPage() {
                                                             }}
                                                         >
                                                             <option value="EQUAL">Split equally</option>
-                                                            <option value="EXACT">Custom amounts</option>
+                                                            <option value="EXACT">Exact shares</option>
                                                         </select>
                                                     </div>
                                                 </div>
 
+                                                <div className="split-explanation">
+                                                    <strong>
+                                                        {participants.find(
+                                                            (participant) =>
+                                                                participant.userId === Number(paidByUserId)
+                                                        )
+                                                            ? `${participants.find(
+                                                                (participant) =>
+                                                                    participant.userId === Number(paidByUserId)
+                                                            ).firstName} ${participants.find(
+                                                                (participant) =>
+                                                                    participant.userId === Number(paidByUserId)
+                                                            ).lastName}`.trim()
+                                                            : "The selected payer"}
+                                                        {` paid ${Number(newTransactionAmount || 0).toFixed(2)} ${currency} upfront.`}
+                                                    </strong>
+                                                    <span>
+                                                        {splitType === "EQUAL"
+                                                            ? selectedParticipantIds.length > 0
+                                                                ? `${selectedParticipantIds.length} people selected · approximately ${(Number(newTransactionAmount || 0) / selectedParticipantIds.length).toFixed(2)} ${currency} per person`
+                                                                : "Select at least one person to calculate each share."
+                                                            : "Enter the part of the total bill each person should be responsible for."}
+                                                    </span>
+                                                </div>
+
                                                 <div className="edit-participants-header">
                                                     <div>
-                                                        <h3>Who shares this expense?</h3>
-                                                        <p>Select only the people involved.</p>
+                                                        <h3>Who should share this expense?</h3>
+                                                        <p>
+                                                            {splitType === "EQUAL"
+                                                                ? "The total will be divided equally among the selected people."
+                                                                : "Enter each selected person’s share of the total bill."}
+                                                        </p>
                                                     </div>
                                                     <button
                                                         type="button"
@@ -955,6 +984,17 @@ function TransactionPage() {
                                                                                 }))
                                                                             }
                                                                         />
+                                                                    </div>
+                                                                )}
+
+                                                                {splitType === "EQUAL" && isSelected && (
+                                                                    <div className="equal-share-amount">
+                                                                        <small>Estimated share</small>
+                                                                        <strong>
+                                                                            ≈ {selectedParticipantIds.length > 0
+                                                                                ? (Number(newTransactionAmount || 0) / selectedParticipantIds.length).toFixed(2)
+                                                                                : "0.00"} {currency}
+                                                                        </strong>
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -1180,7 +1220,7 @@ function TransactionPage() {
                                             <div className="edit-split-content">
                                                 <div className="edit-split-settings">
                                                     <div className="modal-form-row">
-                                                        <label htmlFor="edit-paid-by">Paid by</label>
+                                                        <label htmlFor="edit-paid-by">Who paid the full bill?</label>
                                                         <select
                                                             id="edit-paid-by"
                                                             value={editingSplitConfiguration.paidByUserId}
@@ -1218,15 +1258,44 @@ function TransactionPage() {
                                                             }
                                                         >
                                                             <option value="EQUAL">Split equally</option>
-                                                            <option value="EXACT">Custom amounts</option>
+                                                            <option value="EXACT">Exact shares</option>
                                                         </select>
                                                     </div>
                                                 </div>
 
+                                                <div className="split-explanation">
+                                                    <strong>
+                                                        {participants.find(
+                                                            (participant) =>
+                                                                participant.userId === Number(editingSplitConfiguration.paidByUserId)
+                                                        )
+                                                            ? `${participants.find(
+                                                                (participant) =>
+                                                                    participant.userId === Number(editingSplitConfiguration.paidByUserId)
+                                                            ).firstName} ${participants.find(
+                                                                (participant) =>
+                                                                    participant.userId === Number(editingSplitConfiguration.paidByUserId)
+                                                            ).lastName}`.trim()
+                                                            : "The selected payer"}
+                                                        {` paid ${Number(editExpenseAmount || 0).toFixed(2)} ${editCurrency} upfront.`}
+                                                    </strong>
+                                                    <span>
+                                                        {editingSplitConfiguration.splitType === "EQUAL"
+                                                            ? editingSplitConfiguration.splits.length > 0
+                                                                ? `${editingSplitConfiguration.splits.length} people selected · approximately ${(Number(editExpenseAmount || 0) / editingSplitConfiguration.splits.length).toFixed(2)} ${editCurrency} per person`
+                                                                : "Select at least one person to calculate each share."
+                                                            : "Enter the part of the total bill each person should be responsible for."}
+                                                    </span>
+                                                </div>
+
                                                 <div className="edit-participants-header">
                                                     <div>
-                                                        <h3>Who shares this expense?</h3>
-                                                        <p>Select only the people involved in this transaction.</p>
+                                                        <h3>Who should share this expense?</h3>
+                                                        <p>
+                                                            {editingSplitConfiguration.splitType === "EQUAL"
+                                                                ? "The total will be divided equally among the selected people."
+                                                                : "Enter each selected person’s share of the total bill."}
+                                                        </p>
                                                     </div>
 
                                                     <button
@@ -1283,6 +1352,18 @@ function TransactionPage() {
                                                                             }
                                                                             aria-label={`Amount for ${participant.firstName}`}
                                                                         />
+                                                                    </div>
+                                                                )}
+
+                                                                {editingSplitConfiguration.splitType === "EQUAL"
+                                                                    && isSelected && (
+                                                                    <div className="equal-share-amount">
+                                                                        <small>Estimated share</small>
+                                                                        <strong>
+                                                                            ≈ {editingSplitConfiguration.splits.length > 0
+                                                                                ? (Number(editExpenseAmount || 0) / editingSplitConfiguration.splits.length).toFixed(2)
+                                                                                : "0.00"} {editCurrency}
+                                                                        </strong>
                                                                     </div>
                                                                 )}
                                                             </div>
