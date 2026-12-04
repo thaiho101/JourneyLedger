@@ -18,6 +18,8 @@ import com.fortuneterm.journeyledger.dto.BalancePaymentDetailResponse;
 import com.fortuneterm.journeyledger.dto.BalanceTransactionDetailResponse;
 import com.fortuneterm.journeyledger.dto.JourneyBalanceDetailResponse;
 import com.fortuneterm.journeyledger.dto.JourneyBalanceResponse;
+import com.fortuneterm.journeyledger.dto.JourneyCardBalanceSummaryResponse;
+import com.fortuneterm.journeyledger.dto.UserCurrencyBalanceResponse;
 import com.fortuneterm.journeyledger.entity.Journey;
 import com.fortuneterm.journeyledger.entity.JourneySettlement;
 import com.fortuneterm.journeyledger.entity.Transaction;
@@ -100,6 +102,90 @@ public class JourneyBalanceService {
                 journey.getId(),
                 journey.getJourneyName(),
                 createDebts(balancesByCurrency, usersById)
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public JourneyCardBalanceSummaryResponse getJourneyCardSummary(
+            Journey journey,
+            User currentUser
+    ) {
+        List<Transaction> transactions = transactionRepository.findByJourney(journey);
+        List<JourneySettlement> settlements = settlementRepository.findByJourney(journey);
+        Map<Currency, Map<Long, BigDecimal>> balancesByCurrency = new EnumMap<>(Currency.class);
+        Map<Long, User> usersById = new HashMap<>();
+
+        boolean hasSplitActivity = false;
+        for (Transaction transaction : transactions) {
+            if (transaction.getType() == TransactionType.EXPENSE
+                    && transaction.getSplitType() != null
+                    && transaction.getSplitType() != SplitType.NONE
+                    && transaction.getPaidBy() != null
+                    && !transaction.getSplits().isEmpty()) {
+                hasSplitActivity = true;
+            }
+            includeTransaction(transaction, balancesByCurrency, usersById);
+        }
+
+        int awaitingMyConfirmationCount = 0;
+        int myPendingPaymentCount = 0;
+        Map<Currency, BigDecimal> pendingSentByCurrency = new EnumMap<>(Currency.class);
+
+        for (JourneySettlement settlement : settlements) {
+            SettlementStatus status = settlement.getStatus() == null
+                    ? SettlementStatus.CONFIRMED
+                    : settlement.getStatus();
+
+            if (status == SettlementStatus.CONFIRMED) {
+                includeSettlement(settlement, balancesByCurrency, usersById);
+            } else if (status == SettlementStatus.PENDING) {
+                if (settlement.getToUser().getId().equals(currentUser.getId())) {
+                    awaitingMyConfirmationCount++;
+                }
+                if (settlement.getFromUser().getId().equals(currentUser.getId())) {
+                    myPendingPaymentCount++;
+                    pendingSentByCurrency.merge(
+                            settlement.getCurrency(),
+                            settlement.getAmount(),
+                            BigDecimal::add
+                    );
+                }
+            }
+        }
+
+        Map<Currency, BigDecimal> owedByCurrency = new EnumMap<>(Currency.class);
+        Map<Currency, BigDecimal> receivableByCurrency = new EnumMap<>(Currency.class);
+
+        List<DebtResponse> journeyDebts = createDebts(balancesByCurrency, usersById);
+        for (DebtResponse debt : journeyDebts) {
+            if (debt.getFromUserId().equals(currentUser.getId())) {
+                owedByCurrency.merge(debt.getCurrency(), debt.getAmount(), BigDecimal::add);
+            }
+            if (debt.getToUserId().equals(currentUser.getId())) {
+                receivableByCurrency.merge(debt.getCurrency(), debt.getAmount(), BigDecimal::add);
+            }
+        }
+
+        List<UserCurrencyBalanceResponse> balances = new ArrayList<>();
+        for (Currency currency : Currency.values()) {
+            BigDecimal owed = owedByCurrency.getOrDefault(currency, BigDecimal.ZERO);
+            BigDecimal receivable = receivableByCurrency.getOrDefault(currency, BigDecimal.ZERO);
+            BigDecimal pending = pendingSentByCurrency.getOrDefault(currency, BigDecimal.ZERO);
+
+            if (owed.signum() != 0 || receivable.signum() != 0 || pending.signum() != 0) {
+                balances.add(new UserCurrencyBalanceResponse(
+                        currency, owed, receivable, pending
+                ));
+            }
+        }
+
+        return new JourneyCardBalanceSummaryResponse(
+                journey.getId(),
+                hasSplitActivity,
+                journeyDebts.size(),
+                awaitingMyConfirmationCount,
+                myPendingPaymentCount,
+                balances
         );
     }
 

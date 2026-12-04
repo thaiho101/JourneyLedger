@@ -123,10 +123,13 @@ public class JourneySettlementService {
 
         journeyShareService.validateReadAccess(journey, currentUser);
 
+        JourneyBalanceResponse balance = journeyBalanceService
+                .getJourneyBalance(journeyId, authentication);
+
         return settlementRepository
                 .findByJourneyOrderBySettledAtDesc(journey)
                 .stream()
-                .map(this::toResponse)
+                .map(settlement -> toResponse(settlement, balance))
                 .toList();
     }
 
@@ -417,6 +420,31 @@ public class JourneySettlementService {
         response.setCreatedAt(settlement.getCreatedAt());
         response.setRespondedAt(settlement.getRespondedAt());
 
+        return response;
+    }
+
+    private SettlementResponse toResponse(
+            JourneySettlement settlement,
+            JourneyBalanceResponse balance
+    ) {
+        SettlementResponse response = toResponse(settlement);
+
+        if (response.getStatus() != SettlementStatus.PENDING) {
+            return response;
+        }
+
+        BigDecimal outstanding = balance.getDebts().stream()
+                .filter(debt -> debt.getFromUserId().equals(settlement.getFromUser().getId()))
+                .filter(debt -> debt.getToUserId().equals(settlement.getToUser().getId()))
+                .filter(debt -> debt.getCurrency() == settlement.getCurrency())
+                .map(DebtResponse::getAmount)
+                .findFirst()
+                .orElse(BigDecimal.ZERO);
+
+        response.setOutstandingBeforeConfirmation(outstanding);
+        response.setRemainingAfterConfirmation(
+                outstanding.subtract(settlement.getAmount()).max(BigDecimal.ZERO)
+        );
         return response;
     }
 

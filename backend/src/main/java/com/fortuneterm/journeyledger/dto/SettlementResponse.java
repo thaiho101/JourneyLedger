@@ -42,6 +42,9 @@ public class SettlementResponse {
     private LocalDateTime createdAt;
     private LocalDateTime respondedAt;
 
+    private BigDecimal outstandingBeforeConfirmation;
+    private BigDecimal remainingAfterConfirmation;
+
     /*
      * Temporary compatibility constructor for the existing service.
      * It can be removed after JourneySettlementService is upgraded.

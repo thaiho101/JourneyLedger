@@ -1,15 +1,24 @@
 package com.fortuneterm.journeyledger.service;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.fortuneterm.journeyledger.dto.CreateJourneyRequest;
+import com.fortuneterm.journeyledger.dto.JourneyCardBalanceSummaryResponse;
 import com.fortuneterm.journeyledger.dto.JourneyResponse;
 import com.fortuneterm.journeyledger.dto.JourneySummaryResponse;
 import com.fortuneterm.journeyledger.dto.UpdateJourneyRequest;
 import com.fortuneterm.journeyledger.entity.Journey;
+import com.fortuneterm.journeyledger.entity.JourneyShare;
 import com.fortuneterm.journeyledger.entity.Transaction;
 import com.fortuneterm.journeyledger.entity.User;
 import com.fortuneterm.journeyledger.enums.TransactionType;
@@ -22,9 +31,6 @@ import com.fortuneterm.journeyledger.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-
 @Service
 @RequiredArgsConstructor
 public class JourneyService {
@@ -33,13 +39,11 @@ public class JourneyService {
     private final TransactionRepository transactionRepository;
     private final JourneyShareService journeyShareService;
     private final JourneyShareRepository journeyShareRepository;
+    private final JourneyBalanceService journeyBalanceService;
 
     public Journey createJourney(CreateJourneyRequest req, Authentication authentication) {
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(
-            () -> new UserNotFoundException("User not found")
-        );
-
+        validateJourneyDates(req.getFromDate(), req.getToDate());
+        User user = getCurrentUser(authentication);
         Journey journey = new Journey();
         journey.setUser(user);
         journey.setJourneyName(req.getJourneyName());
@@ -48,67 +52,58 @@ public class JourneyService {
         journey.setFromDate(req.getFromDate());
         journey.setToDate(req.getToDate());
         journey.setDefaultCurrency(req.getDefaultCurrency());
-
         return journeyRepository.save(journey);
     }
 
     public List<JourneyResponse> getMyJourneys(Authentication authentication) {
-        String email = authentication.getName();
-
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
-
-        List<Journey> journeys = journeyRepository.findByUser(user);
-
+        User user = getCurrentUser(authentication);
         List<JourneyResponse> responses = new ArrayList<>();
 
-        for (Journey journey : journeys) {
-            JourneyResponse res = new JourneyResponse();
-
-            res.setId(journey.getId());
-            res.setJourneyName(journey.getJourneyName());
-            res.setOriginCountry(journey.getOriginCountry());
-            res.setDestinationCountry(journey.getDestinationCountry());
-            res.setFromDate(journey.getFromDate());
-            res.setToDate(journey.getToDate());
-            res.setDefaultCurrency(journey.getDefaultCurrency());
-            res.setShared(journeyShareRepository.existsByJourney(journey));
-            res.setSharedUserCount(Math.toIntExact(
-                    journeyShareRepository.countByJourney(journey)   
+        for (Journey journey : journeyRepository.findByUser(user)) {
+            JourneyResponse response = toResponse(journey);
+            response.setShared(journeyShareRepository.existsByJourney(journey));
+            response.setSharedUserCount(Math.toIntExact(
+                    journeyShareRepository.countByJourney(journey)
             ));
-
-            responses.add(res);
+            responses.add(response);
         }
         return responses;
     }
 
-    public JourneyResponse getJourneyById(Long id, Authentication authentication) {
+    @Transactional(readOnly = true)
+    public List<JourneyCardBalanceSummaryResponse> getJourneyBalanceSummaries(
+            Authentication authentication
+    ) {
+        validateJourneyDates(req.getFromDate(), req.getToDate());
+        User user = getCurrentUser(authentication);
+        Map<Long, Journey> accessibleJourneys = new LinkedHashMap<>();
 
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
+        for (Journey journey : journeyRepository.findByUser(user)) {
+            accessibleJourneys.put(journey.getId(), journey);
+        }
+        for (JourneyShare share : journeyShareRepository.findByUser(user)) {
+            accessibleJourneys.putIfAbsent(share.getJourney().getId(), share.getJourney());
+        }
 
-        Journey journey = journeyRepository.findById(id).orElseThrow(() -> new JourneyIdNotFoundException("Journey by id not found"));
-
-        journeyShareService.validateReadAccess(journey, user);
-
-        JourneyResponse journeyresponse = new JourneyResponse();
-
-        journeyresponse.setId(journey.getId());
-        journeyresponse.setJourneyName(journey.getJourneyName());
-        journeyresponse.setOriginCountry(journey.getOriginCountry());
-        journeyresponse.setDestinationCountry(journey.getDestinationCountry());
-        journeyresponse.setFromDate(journey.getFromDate());
-        journeyresponse.setToDate(journey.getToDate());
-        journeyresponse.setDefaultCurrency(journey.getDefaultCurrency());
-
-        return journeyresponse;
+        return accessibleJourneys.values().stream()
+                .map(journey -> journeyBalanceService.getJourneyCardSummary(journey, user))
+                .toList();
     }
 
-    public JourneyResponse updateJourney(Long journeyId, Authentication authentication, UpdateJourneyRequest req) {
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
+    public JourneyResponse getJourneyById(Long id, Authentication authentication) {
+        User user = getCurrentUser(authentication);
+        Journey journey = getJourney(id);
+        journeyShareService.validateReadAccess(journey, user);
+        return toResponse(journey);
+    }
 
-        Journey journey = journeyRepository.findById(journeyId).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
-
+    public JourneyResponse updateJourney(
+            Long journeyId,
+            Authentication authentication,
+            UpdateJourneyRequest req
+    ) {
+        User user = getCurrentUser(authentication);
+        Journey journey = getJourney(journeyId);
         journeyShareService.validateOwnerAccess(journey, user);
 
         journey.setJourneyName(req.getJourneyName());
@@ -117,64 +112,73 @@ public class JourneyService {
         journey.setFromDate(req.getFromDate());
         journey.setToDate(req.getToDate());
         journey.setDefaultCurrency(req.getDefaultCurrency());
-
-        Journey savedJourney = journeyRepository.save(journey);
-
-        JourneyResponse res = new JourneyResponse();
-        res.setId(journeyId);
-        res.setJourneyName(savedJourney.getJourneyName());
-        res.setOriginCountry(savedJourney.getOriginCountry());
-        res.setDestinationCountry(savedJourney.getDestinationCountry());
-        res.setFromDate(savedJourney.getFromDate());
-        res.setToDate(savedJourney.getToDate());
-        res.setDefaultCurrency(savedJourney.getDefaultCurrency());
-        
-
-        return res;
+        return toResponse(journeyRepository.save(journey));
     }
 
     public void deleteJourney(Long journeyId, Authentication authentication) {
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
-
-        Journey journey = journeyRepository.findById(journeyId).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
-
+        User user = getCurrentUser(authentication);
+        Journey journey = getJourney(journeyId);
         journeyShareService.validateOwnerAccess(journey, user);
-
         journeyRepository.delete(journey);
     }
 
-    public JourneySummaryResponse getJourneySummary(Long journeyId, Authentication authentication) {
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
-
-        Journey journey = journeyRepository.findById(journeyId).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
-
+    public JourneySummaryResponse getJourneySummary(
+            Long journeyId,
+            Authentication authentication
+    ) {
+        User user = getCurrentUser(authentication);
+        Journey journey = getJourney(journeyId);
         journeyShareService.validateReadAccess(journey, user);
-
-        List<Transaction> transactions = transactionRepository.findByJourney(journey);
 
         BigDecimal totalDeposit = BigDecimal.ZERO;
         BigDecimal totalExpense = BigDecimal.ZERO;
 
-        for (Transaction transaction : transactions) {
+        for (Transaction transaction : transactionRepository.findByJourney(journey)) {
             if (transaction.getType() == TransactionType.DEPOSIT) {
                 totalDeposit = totalDeposit.add(transaction.getAmount());
-            }
-
-            if (transaction.getType() == TransactionType.EXPENSE) {
+            } else if (transaction.getType() == TransactionType.EXPENSE) {
                 totalExpense = totalExpense.add(transaction.getAmount());
             }
         }
 
-        BigDecimal balance = totalDeposit.subtract(totalExpense);
-
-        JourneySummaryResponse res = new JourneySummaryResponse();
-        res.setTotalDeposit(totalDeposit);
-        res.setTotalExpense(totalExpense);
-        res.setBalance(balance);
-
-        return res;
+        JourneySummaryResponse response = new JourneySummaryResponse();
+        response.setTotalDeposit(totalDeposit);
+        response.setTotalExpense(totalExpense);
+        response.setBalance(totalDeposit.subtract(totalExpense));
+        return response;
     }
-    
+
+    private JourneyResponse toResponse(Journey journey) {
+        JourneyResponse response = new JourneyResponse();
+        response.setId(journey.getId());
+        response.setJourneyName(journey.getJourneyName());
+        response.setOriginCountry(journey.getOriginCountry());
+        response.setDestinationCountry(journey.getDestinationCountry());
+        response.setFromDate(journey.getFromDate());
+        response.setToDate(journey.getToDate());
+        response.setDefaultCurrency(journey.getDefaultCurrency());
+        return response;
+    }
+
+    private User getCurrentUser(Authentication authentication) {
+        return userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+    }
+
+    private Journey getJourney(Long journeyId) {
+        return journeyRepository.findById(journeyId)
+                .orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
+    }
+
+    private void validateJourneyDates(
+            java.time.LocalDate fromDate,
+            java.time.LocalDate toDate
+    ) {
+        if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "End date must be on or after start date"
+            );
+        }
+    }
 }

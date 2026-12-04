@@ -36,6 +36,7 @@ function TripBalanceModal({
     balanceLoading,
     balanceError,
     refreshBalance,
+    initialTab = "balance",
 }) {
     const [activeTab, setActiveTab] = useState("balance");
     const [currentUser, setCurrentUser] = useState(null);
@@ -84,28 +85,42 @@ function TripBalanceModal({
     useEffect(() => {
         if (!isOpen) return;
 
-        setActiveTab("balance");
+        setActiveTab(initialTab === "history" ? "history" : "balance");
         setAction(null);
         setBalanceDetails(null);
         Promise.all([getCurrentUser(), loadHistory()])
             .then(([user]) => setCurrentUser(user))
             .catch((error) => setHistoryError(error.message));
-    }, [isOpen, loadHistory]);
+    }, [isOpen, loadHistory, initialTab]);
 
     const pendingForCurrentUser = useMemo(
         () => settlements.filter(
             (item) =>
                 item.status === "PENDING" &&
-                (item.fromUserId === currentUserId || item.toUserId === currentUserId)
+                item.toUserId === currentUserId
         ).length,
         [settlements, currentUserId]
     );
 
     if (!isOpen) return null;
 
+    function getAvailableDebtAmount(debt) {
+        const pendingAmount = settlements
+            .filter((item) =>
+                item.status === "PENDING" &&
+                item.fromUserId === debt.fromUserId &&
+                item.toUserId === debt.toUserId &&
+                item.currency === debt.currency
+            )
+            .reduce((total, item) => total + Number(item.amount), 0);
+
+        return Math.max(0, Number(debt.amount) - pendingAmount);
+    }
+
     function beginRecord(debt) {
-        setAction({ type: "record", debt });
-        setAmount(String(debt.amount));
+        const availableAmount = getAvailableDebtAmount(debt);
+        setAction({ type: "record", debt, availableAmount });
+        setAmount(String(availableAmount));
         setNote("");
         setReason("");
     }
@@ -153,8 +168,8 @@ function TripBalanceModal({
             return;
         }
 
-        if (paymentAmount > Number(debt.amount)) {
-            alert("❗ Payment cannot exceed the outstanding balance.");
+        if (paymentAmount > action.availableAmount) {
+            alert("❗ Payment cannot exceed the balance available after pending payments.");
             return;
         }
 
@@ -287,7 +302,7 @@ function TripBalanceModal({
                                                 <span className="debt-avatar recipient-avatar">{initials(debt.toUserName)}</span>
                                                 <div><small>Gets back</small><strong>{debt.toUserName}</strong></div>
                                             </div>
-                                            {currentUserId === debt.fromUserId && (
+                                            {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
                                                 <button
                                                     type="button"
                                                     className="record-payment-button"
@@ -333,12 +348,45 @@ function TripBalanceModal({
                                                 <small>Payment #{item.id}</small>
                                             </div>
                                             <div className="payment-history-route">
-                                                <strong>{item.fromUserName}</strong>
-                                                <span>paid</span>
-                                                <strong>{formatMoney(item.amount, item.currency)}</strong>
-                                                <span>to</span>
-                                                <strong>{item.toUserName}</strong>
+                                                {item.status === "PENDING" && currentUserId === item.toUserId ? (
+                                                    <>
+                                                        <strong>{item.fromUserName}</strong>
+                                                        <span>says they paid you</span>
+                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
+                                                    </>
+                                                ) : item.status === "PENDING" && currentUserId === item.fromUserId ? (
+                                                    <>
+                                                        <span>You reported</span>
+                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
+                                                        <span>paid to</span>
+                                                        <strong>{item.toUserName}</strong>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <strong>{item.fromUserName}</strong>
+                                                        <span>paid</span>
+                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
+                                                        <span>to</span>
+                                                        <strong>{item.toUserName}</strong>
+                                                    </>
+                                                )}
                                             </div>
+                                            {item.status === "PENDING" && item.outstandingBeforeConfirmation != null && (
+                                                <div className="pending-payment-summary">
+                                                    <div>
+                                                        <span>Outstanding before confirmation</span>
+                                                        <strong>{formatMoney(item.outstandingBeforeConfirmation, item.currency)}</strong>
+                                                    </div>
+                                                    <div>
+                                                        <span>This payment</span>
+                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
+                                                    </div>
+                                                    <div className="pending-payment-remaining">
+                                                        <span>Remaining after confirmation</span>
+                                                        <strong>{formatMoney(item.remainingAfterConfirmation, item.currency)}</strong>
+                                                    </div>
+                                                </div>
+                                            )}
                                             <div className="payment-history-meta">
                                                 <span>Recorded {formatDate(item.createdAt || item.settledAt)}</span>
                                                 {item.respondedAt && <span>Updated {formatDate(item.respondedAt)}</span>}
@@ -406,13 +454,21 @@ function TripBalanceModal({
                                 <input
                                     type="number"
                                     min="0.01"
-                                    max={action.debt.amount}
+                                    max={action.availableAmount}
                                     step="0.01"
                                     value={amount}
                                     onChange={(event) => setAmount(event.target.value)}
                                     required
                                 />
                             </label>
+                            {action.availableAmount < Number(action.debt.amount) && (
+                                <p className="pending-amount-hint">
+                                    {formatMoney(
+                                        Number(action.debt.amount) - action.availableAmount,
+                                        action.debt.currency
+                                    )} is already awaiting confirmation.
+                                </p>
+                            )}
                             <label>
                                 Note (optional)
                                 <input

@@ -3,6 +3,7 @@ package com.fortuneterm.journeyledger.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +24,7 @@ import org.springframework.security.core.Authentication;
 import com.fortuneterm.journeyledger.dto.DebtResponse;
 import com.fortuneterm.journeyledger.dto.JourneyBalanceResponse;
 import com.fortuneterm.journeyledger.dto.JourneyBalanceDetailResponse;
+import com.fortuneterm.journeyledger.dto.JourneyCardBalanceSummaryResponse;
 import com.fortuneterm.journeyledger.entity.Journey;
 import com.fortuneterm.journeyledger.entity.JourneySettlement;
 import com.fortuneterm.journeyledger.entity.Transaction;
@@ -68,10 +70,10 @@ class JourneyBalanceServiceTest {
         journey.setJourneyName("Vietnam Trip");
         journey.setUser(owner);
 
-        when(authentication.getName()).thenReturn(owner.getEmail());
-        when(userRepository.findByEmail(owner.getEmail()))
+        lenient().when(authentication.getName()).thenReturn(owner.getEmail());
+        lenient().when(userRepository.findByEmail(owner.getEmail()))
                 .thenReturn(Optional.of(owner));
-        when(journeyRepository.findById(10L))
+        lenient().when(journeyRepository.findById(10L))
                 .thenReturn(Optional.of(journey));
     }
 
@@ -236,6 +238,36 @@ class JourneyBalanceServiceTest {
         assertEquals("Haidilao Restaurant", response.getTransactions().get(0).getDescription());
         assertEquals(1, response.getConfirmedPayments().size());
         assertEquals(5L, response.getConfirmedPayments().get(0).getPaymentId());
+    }
+
+    @Test
+    void getJourneyCardSummary_shouldReturnPersonalBalanceAndPendingActionCount() {
+        Transaction transaction = createTransaction(
+                owner, "60.00", TransactionType.EXPENSE, SplitType.EQUAL
+        );
+        addSplit(transaction, owner, "30.00");
+        addSplit(transaction, user2, "30.00");
+
+        JourneySettlement pending = createSettlement(
+                user2, owner, "5.00", SettlementStatus.PENDING
+        );
+        prepareData(List.of(transaction), List.of(pending));
+
+        JourneyCardBalanceSummaryResponse ownerSummary = journeyBalanceService
+                .getJourneyCardSummary(journey, owner);
+        JourneyCardBalanceSummaryResponse debtorSummary = journeyBalanceService
+                .getJourneyCardSummary(journey, user2);
+
+        assertEquals(true, ownerSummary.isHasSplitActivity());
+        assertEquals(1, ownerSummary.getAwaitingMyConfirmationCount());
+        assertEquals(new BigDecimal("30.00"),
+                ownerSummary.getBalances().get(0).getAmountReceivable());
+
+        assertEquals(1, debtorSummary.getMyPendingPaymentCount());
+        assertEquals(new BigDecimal("30.00"),
+                debtorSummary.getBalances().get(0).getAmountOwed());
+        assertEquals(new BigDecimal("5.00"),
+                debtorSummary.getBalances().get(0).getPendingSentAmount());
     }
 
     @Test

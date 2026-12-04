@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="156 106 512 512" role="img" aria-labelledby="title">
+  <title id="title">Journey Ledger</title>
+  <defs>
+    <clipPath id="emblem"><circle cx="412" cy="362" r="240"/></clipPath>
+  </defs>
+  <g clip-path="url(#emblem)">
+    <circle cx="412" cy="362" r="240" fill="#E4F5FC"/>
+    <circle cx="500" cy="240" r="41" fill="#FFD000"/>
+    <path d="M500 167v19m51 2-13 13m36 39h-19m-4 52-13-13m-38 34v-19m-51-2 13-13m-36-39h19m4-52 13 13" fill="none" stroke="#FFD000" stroke-width="10" stroke-linecap="round"/>
+    <g fill="#56BDB8">
+      <circle cx="298" cy="346" r="34"/><circle cx="535" cy="349" r="34"/>
+      <path d="M222 453a77 69 0 0 1 154 0zm237 0a77 67 0 0 1 154 0z"/>
+    </g>
+    <g fill="#2589B3">
+      <circle cx="414" cy="321" r="40"/>
+      <path d="M326 449a88 85 0 0 1 176 0l-87 32z" stroke="#fff" stroke-width="6"/>
+    </g>
+    <g stroke="#fff" stroke-width="11" stroke-linejoin="round">
+      <path d="M180 455Q275 420 414 475L364 653H174Z" fill="#9DD09C"/>
+      <path d="M252 610C350 485 508 417 632 450L632 632H252Z" fill="#2589B3"/>
+      <path d="M406 615C420 518 500 457 634 448L653 640H403Z" fill="#F8D981"/>
+    </g>
+  </g>
+  <circle cx="412" cy="362" r="235" fill="none" stroke="#FFFFFF" stroke-width="10"/>
+</svg>
