@@ -1,278 +1,370 @@
 .create-journey-bttn {
-    background-color: transparent;
-    border: 1.5px solid rgba(255, 0, 0, 0.202);
-    color: red;
     display: flex;
-    gap: 5px;
-    font-weight: 500;
-    margin-bottom: 10px;
-    font-size: 20px;
     align-items: center;
-    margin-top: 0;
-    transition: transform 0.5s, background-color 0.5s;
+    gap: 5px;
+    margin: 0;
+    border: 1.5px solid rgba(255, 0, 0, 0.202);
+    background: transparent;
+    color: red;
+    font-size: 20px;
+    font-weight: 500;
+    transition: transform .5s, background-color .5s;
+}
+
+.journey-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 14px;
+}
+
+.journey-filters {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.journey-filters button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 7px 12px;
+    border: 1px solid #dbe5ef;
+    border-radius: 999px;
+    background: #fff;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+    transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s;
+}
+
+.journey-filters button:hover {
+    border-color: #93c5fd;
+    color: #1677e8;
+}
+
+.journey-filters button.active {
+    border-color: transparent;
+    background: linear-gradient(135deg, #1677e8, #23b5db);
+    color: #fff;
+    box-shadow: 0 5px 14px rgba(22, 119, 232, .2);
+}
+
+.journey-filters button span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #eef2f7;
+    color: #475569;
+    font-size: 11px;
+}
+
+.journey-filters button.active span {
+    background: rgba(255, 255, 255, .22);
+    color: #fff;
+}
+
+.journey-empty-state {
+    padding: 28px 20px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 14px;
+    background: rgba(248, 250, 252, .72);
+    color: #64748b;
+    text-align: center;
+    font-weight: 600;
 }
 
 .create-journey-bttn:hover {
-    background-color: rgba(255, 158, 158, 0.191);
     transform: translateY(-5%);
+    background: rgba(255, 158, 158, 0.191);
 }
 
 .journey-list {
     display: grid;
-    gap: 16px;
-    overflow-y: auto;
-    max-height: calc(100vh - 150px);
-
     grid-template-columns: repeat(auto-fill, minmax(450px, 1fr));
     gap: 20px;
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
 }
 
+.journey-list > div { height: 100%; }
+
 .journey-card {
-    background: white;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 20px;
     border: 1px solid #e2e2ea;
     border-radius: 14px;
-    padding: 20px;
+    background: #fff;
     cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s;
+    transition: transform .2s, box-shadow .2s;
 }
 
 .journey-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .08);
 }
 
-.journey-card-header {
+.journey-card-header,
+.journey-date-and-share,
+.journey-card-footer,
+.shared-journey-info {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .journey-card-title {
-    font-size: 22px;
-    font-weight: bold;
+    min-width: 0;
+    overflow: hidden;
     background: linear-gradient(to right, #1a73e8, #1fb7eb);
-    -webkit-background-clip: text;
     background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: transparent;
+    font-size: 22px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .journey-time-currency {
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 12px;
+    flex-shrink: 0;
 }
 
-.journey-time {
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-weight: 600;
-    font-size: 14px;
-    border: none;
+.journey-time,
+.journey-currency {
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .journey-currency {
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-weight: 600;
+    border: 1px solid rgba(218, 165, 32, .285);
+    background: #fff;
+    color: goldenrod;
+}
+
+.ongoing { background: rgba(16, 185, 129, .15); color: #059669; }
+.upcoming { background: rgba(59, 130, 246, .15); color: #1d4ed8; }
+.past { background: rgba(156, 163, 175, .15); color: #374151; }
+.invalid { background: #fee2e2; color: #b91c1c; }
+
+.journey-route,
+.journey-dates,
+.journey-total-days,
+.journey-share,
+.shared-by {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #777;
     font-size: 14px;
+}
+
+.journey-route { margin: 10px 0; }
+.journey-dates { margin: 6px 0 5px; }
+.journey-date-and-share { margin-top: 6px; }
+.journey-total-days { margin: 6px 0 5px; }
+.journey-total-days svg { color: #a9a9a9; font-size: 18px; }
+.journey-share { color: #006aff; }
+.journey-share:hover { text-decoration: underline; }
+
+.shared-journey-info {
+    margin: 10px 0;
+    color: #777;
+}
+
+.journey-payment-bell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid #fed7aa;
+    border-radius: 999px;
+    background: #fff7ed;
+    color: #ea580c;
+    box-shadow: 0 4px 12px rgba(234, 88, 12, .16);
+    animation: bellAttention .65s ease-in-out 1;
+}
+
+.journey-payment-bell > span {
+    position: absolute;
+    top: -5px;
+    right: -5px;
     display: flex;
     align-items: center;
     justify-content: center;
-
-    background: #ffffff;
-    color: goldenrod;
-
-    border: 0.1px solid rgba(218, 165, 32, 0.285);
+    min-width: 19px;
+    height: 19px;
+    padding: 0 4px;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
 }
 
-.journey-route {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 10px;
-    color: #777;
-    margin-bottom: 10px;
+@keyframes bellAttention {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-9deg); }
+    50% { transform: rotate(9deg); }
+    75% { transform: rotate(-5deg); }
 }
 
-.journey-dates {
-    margin-top: 6px;
-    color: #777;
-    font-size: 14px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-bottom: 5px;
-}
-
-.journey-date-and-share {
-    margin-top: 6px;
+.journey-balance-status {
     display: flex;
     align-items: center;
     justify-content: space-between;
-}
-
-
-.journey-total-days, .journey-share {
-    margin-top: 6px;
-    color: #777;
-    font-size: 14px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-bottom: 5px;
-}
-
-.journey-card-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px dashed #f0f0f0;
-    padding-top: 12px;
-}
-
-.journey-duration {
-    font-size: 18px;
-    color: #8c8c8c;
-    display: flex;
-    align-items: center;
     gap: 12px;
-    font-weight: 500;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
 }
 
-.journey-duration svg {
-    vertical-align: middle;
+.journey-balance-status.owes {
+    color: #9a3412;
 }
 
-.journey-actions {
-    margin-top: 16px;
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin-top: 0;
+.journey-balance-status.receivable {
+    color: #166534;
 }
 
-.ongoing {
-    background: rgba(16, 185, 129, 0.15);
-    color: #059669;
-}
-
-.upcoming {
-    background: rgba(59, 130, 246, 0.15);
+.journey-balance-status.multiple {
     color: #1d4ed8;
 }
 
-.past {
-    background: rgba(156, 163, 175, 0.15);
-    color: #374151;
+.journey-balance-status.settled {
+    color: #047857;
 }
+
+.journey-balance-status.pending { color: #a16207; }
+.journey-balance-status.empty { color: #94a3b8; }
+
+.journey-balance-copy {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+}
+
+.journey-balance-copy svg {
+    flex-shrink: 0;
+    font-size: 18px;
+}
+
+.journey-balance-copy strong {
+    overflow: hidden;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.journey-balance-link {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 5px;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.journey-balance-link svg { font-size: 11px; }
+
+.journey-card-footer {
+    min-height: 40px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px dashed #f0f0f0;
+}
+
+.journey-actions,
+.inline-actions {
+    display: flex;
+    align-items: center;
+}
+
+.journey-actions { gap: 10px; }
+.inline-actions { gap: 8px; animation: actionsSlideLeft .2s ease; }
 
 .menu-button {
     display: flex;
     align-items: center;
     justify-content: center;
-
     width: 27px;
     height: 27px;
-    flex-shrink: 0;
-
     padding: 0;
-    border: none;
+    border: 0;
     border-radius: 8px;
-    background-color: transparent;
-    font-size: 18px;
-    cursor: pointer;
+    background: transparent;
     color: #006696;
-
-    transition: background-color 0.15s ease, color 0.15s ease;
+    font-size: 18px;
 }
 
-.menu-button:hover {
-    background-color: #b9cfe449;
-    color: #0385c1;
-}
-
-.inline-actions {
-    display: flex;
-    align-items: center;
-
-
-
-    gap: 8px;
-    animation: actionsSlideLeft 0.2s ease;
-}
+.menu-button:hover { background: #b9cfe449; color: #0385c1; }
 
 @keyframes actionsSlideLeft {
-    from {
-        transform: translateX(18px);
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-.shared-journey-info {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 6px;
-    color: #777;
-    margin-bottom: 10px;
-
-    justify-content: space-between;
-}
-
-
-.shared-by {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    from { transform: translateX(18px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
 }
 
 .journey-section-title {
-    margin-top: 25px;
-    margin-bottom: 10px;
-    color: rgba(0, 0, 0, 0.668);
+    margin: 25px 0 10px;
+    color: rgba(0, 0, 0, .668);
 }
 
-.journey-share {
-    color: rgb(0, 106, 255);
-}
-
-.journey-share:hover {
-    text-decoration: underline;
-    cursor: pointer;
-}
-
-
-
-
-
-
-
-
-
-
-
-@media (max-width:768px) {
-    .create-journey-bttn {
-        font-size: 17px;
+@media (max-width: 768px) {
+    .create-journey-bttn { font-size: 17px; }
+    .journey-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
     }
-
-    .page-container {
-    /* max-width: 1200px; */
-    margin: 0 auto;
-    /* padding: 20px; */
-  }
-
-  .journey-list {
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); 
-    gap: 20px;
-    padding-bottom: 20px;
-  }
-
+    .journey-filters {
+        justify-content: flex-start;
+        width: 100%;
+        padding-bottom: 3px;
+        overflow-x: auto;
+    }
+    .journey-filters button { flex-shrink: 0; }
+    .journey-list {
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 20px;
+        padding-bottom: 20px;
+    }
+    .journey-card-header { align-items: flex-start; }
+    .journey-time-currency { gap: 7px; }
+    .journey-time, .journey-currency { padding: 6px 10px; }
+    .journey-payment-bell { width: 34px; height: 34px; }
+    .journey-card-footer { align-items: center; }
+    .journey-balance-status { flex: 1; }
+    .journey-balance-link { font-size: 0; }
+    .journey-balance-link svg { font-size: 12px; }
+    .journey-date-and-share, .shared-journey-info {
+        align-items: flex-start;
+        flex-direction: column;
+    }
 }

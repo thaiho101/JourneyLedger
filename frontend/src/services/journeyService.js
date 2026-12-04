@@ -1,125 +1,99 @@
 import { API_BASE_URL } from "../config";
 
-export async function getJourneys() {
-    const token = localStorage.getItem('authToken');
-    // console.log("Token sent from service:", token);
-    const response = await fetch(
-        `${API_BASE_URL}/api/journeys`,
-        {
-            method: "GET",
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        },
-    );
+function getHeaders(includeJson = false) {
+    const token = localStorage.getItem("authToken");
+    return {
+        Authorization: `Bearer ${token}`,
+        ...(includeJson ? { "Content-Type": "application/json" } : {}),
+    };
+}
 
+async function readResponse(response, fallbackMessage) {
     if (!response.ok) {
-        console.log("Get Journeys failed:", response.status);
-        throw new Error(response.status.toString()); 
+        const message = await response.text();
+        throw new Error(message || fallbackMessage);
     }
-
+    if (response.status === 204) return null;
     return response.json();
 }
 
-export async function createJourney(journeyName, originCountry, destinationCountry, fromDate, toDate, defaultCurrency) {
-    const token = localStorage.getItem('authToken');
+export async function getJourneys() {
+    const response = await fetch(`${API_BASE_URL}/api/journeys`, {
+        method: "GET",
+        headers: getHeaders(),
+    });
+    return readResponse(response, "Failed to load journeys");
+}
 
+export async function getJourneyBalanceSummaries() {
     const response = await fetch(
-        `${API_BASE_URL}/api/journeys`,
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-                journeyName,
-                originCountry,
-                destinationCountry,
-                fromDate,
-                toDate,
-                defaultCurrency
-            })
-        }
+        `${API_BASE_URL}/api/journeys/balance-summaries`,
+        { method: "GET", headers: getHeaders() }
     );
+    return readResponse(response, "Failed to load journey balance summaries");
+}
 
-    if (!response.ok) {
-        console.log("Create new journey failed:", response.status);
-        throw new Error(response.status.toString()); 
-    }
-
-    return response.json();
+export async function createJourney(
+    journeyName,
+    originCountry,
+    destinationCountry,
+    fromDate,
+    toDate,
+    defaultCurrency
+) {
+    const response = await fetch(`${API_BASE_URL}/api/journeys`, {
+        method: "POST",
+        headers: getHeaders(true),
+        body: JSON.stringify({
+            journeyName,
+            originCountry,
+            destinationCountry,
+            fromDate,
+            toDate,
+            defaultCurrency,
+        }),
+    });
+    return readResponse(response, "Failed to create journey");
 }
 
 export async function deleteJourney(journeyId) {
-    const token = localStorage.getItem('authToken');
-
-    const response = await fetch(
-        `${API_BASE_URL}/api/journeys/${journeyId}`,
-        {
-            method: "DELETE",
-            headers: {
-                Authorization: `Bearer ${token}`,
-            }
-        }
-    );
-
-    if (!response.ok) {
-        console.log("Delete journey failed:", response.status);
-        throw new Error(response.status.toString()); 
-    }
-
-    return response;
+    const response = await fetch(`${API_BASE_URL}/api/journeys/${journeyId}`, {
+        method: "DELETE",
+        headers: getHeaders(),
+    });
+    return readResponse(response, "Failed to delete journey");
 }
 
 export async function getJourneyById(journeyId) {
-    const token = localStorage.getItem('authToken');
-
-    const response = await fetch(
-        `${API_BASE_URL}/api/journeys/${journeyId}`,
-        {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            }
-        }
-    );
-
-    if (!response.ok) {
-        console.log("Get Journey by Id failed:", response.status);
-        throw new Error(response.status.toString()); 
-    }
-
-    return response.json();
+    const response = await fetch(`${API_BASE_URL}/api/journeys/${journeyId}`, {
+        method: "GET",
+        headers: getHeaders(true),
+    });
+    return readResponse(response, "Failed to load journey");
 }
 
-export async function updateJourney(journeyId, journeyName, originCountry, destinationCountry, fromDate, toDate, defaultCurrency) {
-    const token = localStorage.getItem('authToken');
-
-    const response = await fetch(
-        `${API_BASE_URL}/api/journeys/${journeyId}`,
-        {
-            method: "PUT",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-                journeyName,
-                originCountry,
-                destinationCountry,
-                fromDate,
-                toDate,
-                defaultCurrency
-            })
-        }
-    );
-
-    if (!response.ok) {
-        console.log("Update failed:", response.status);
-        throw new Error(response.status.toString()); 
-    }
-
-    return response.json();
+export async function updateJourney(
+    journeyId,
+    journeyName,
+    originCountry,
+    destinationCountry,
+    fromDate,
+    toDate,
+    defaultCurrency
+) {
+    const response = await fetch(`${API_BASE_URL}/api/journeys/${journeyId}`, {
+        method: "PUT",
+        headers: getHeaders(true),
+        body: JSON.stringify({
+            journeyName,
+            originCountry,
+            destinationCountry,
+            fromDate,
+            toDate,
+            defaultCurrency,
+        }),
+    });
+    return readResponse(response, "Failed to update journey");
 }
+
+

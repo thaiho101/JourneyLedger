@@ -1,7 +1,6 @@
-import { useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { createTransaction, deleteTransaction, getCategorySummary, getTransactions, updateTransaction } from "../services/transactionService";
-import { useNavigate } from "react-router-dom";
 import { getJourneyById } from "../services/journeyService";
 import { getJourneyParticipants } from "../services/journeyShareService";
 import { getJourneyBalance } from "../services/balanceService";
@@ -28,6 +27,7 @@ import { MdArrowBackIosNew } from "react-icons/md";
 function TransactionPage() {
     const [transactions, setTransactions] = useState([]);
     const { journeyId } = useParams();
+    const location = useLocation();
     const [journeyName, setJourneyName] = useState("");
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
@@ -41,7 +41,12 @@ function TransactionPage() {
     const [category, setCategory] = useState("");
     const [description, setDescription] = useState("...");
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-    const [isBalanceModalOpen, setIsBalanceModalOpen] = useState(false);
+    const [isBalanceModalOpen, setIsBalanceModalOpen] = useState(
+        Boolean(location.state?.openBalanceModal)
+    );
+    const [balanceInitialTab, setBalanceInitialTab] = useState(
+        location.state?.balanceTab || "balance"
+    );
     const [newTransactionType, setNewTransactionType] = useState("EXPENSE");
     const [newTransactionAmount, setNewTransactionAmount] = useState("");
 
@@ -124,6 +129,7 @@ function TransactionPage() {
             if (event.key === "Escape") {
                 if (isBalanceModalOpen) {
                     setIsBalanceModalOpen(false);
+                    setBalanceInitialTab("balance");
                 } else if (isAddModalOpen) {
                     closeAddTransactionModal();
                 } else {
@@ -161,6 +167,7 @@ function TransactionPage() {
     }
 
     async function openBalanceModal() {
+        setBalanceInitialTab("balance");
         setIsBalanceModalOpen(true);
         await refreshJourneyBalance();
     }
@@ -770,7 +777,11 @@ function TransactionPage() {
             <TripBalanceModal
                 journeyId={journeyId}
                 isOpen={isBalanceModalOpen}
-                onClose={() => setIsBalanceModalOpen(false)}
+                initialTab={balanceInitialTab}
+                onClose={() => {
+                    setIsBalanceModalOpen(false);
+                    setBalanceInitialTab("balance");
+                }}
                 debts={journeyDebts}
                 balanceLoading={balanceLoading}
                 balanceError={balanceError}

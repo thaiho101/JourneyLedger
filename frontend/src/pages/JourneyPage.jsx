@@ -1,91 +1,144 @@
-import { useState, useEffect } from "react";
-import { deleteJourney, getJourneys } from "../services/journeyService";
-import { getSharedJourneys } from "../services/journeyShareService";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+    deleteJourney,
+    getJourneyBalanceSummaries,
+    getJourneys,
+} from "../services/journeyService";
+import { getSharedJourneys } from "../services/journeyShareService";
 import AppLayout from "../components/AppLayout";
 
 import "../styles/JourneyPage.css";
 import "../styles/Common.css";
 import "../styles/MobileDevice.css";
 
-import { FaTrash, FaCarSide, FaUmbrellaBeach } from "react-icons/fa";
-import { FaPlus } from "react-icons/fa";
-
-import { GiAirplaneDeparture, GiPalmTree } from "react-icons/gi";
+import {
+    FaArrowRight,
+    FaBell,
+    FaCheckCircle,
+    FaClock,
+    FaHandHoldingUsd,
+    FaMoneyBillWave,
+    FaPlus,
+    FaReceipt,
+    FaTrash,
+    FaUsers,
+} from "react-icons/fa";
+import { GiAirplaneDeparture } from "react-icons/gi";
 import { CiCalendarDate } from "react-icons/ci";
-import { FaCartFlatbedSuitcase, FaHotel, FaEllipsisVertical } from "react-icons/fa6";
-import { PiBeachBallDuotone } from "react-icons/pi";
-import { GoSun } from "react-icons/go";
-import { FaUserGroup } from "react-icons/fa6";
-import { FaEarthAmericas, FaXmark, FaPen, FaShareNodes } from "react-icons/fa6";
+import { FaCartFlatbedSuitcase, FaEllipsisVertical, FaUserGroup } from "react-icons/fa6";
+import { FaEarthAmericas, FaPen, FaShareNodes, FaXmark } from "react-icons/fa6";
 
+function parseLocalDate(dateString) {
+    const [year, month, day] = dateString.split("-").map(Number);
+    return new Date(year, month - 1, day);
+}
 
-
-
+function formatJourneyDate(dateString) {
+    if (!dateString) return "";
+    const date = parseLocalDate(dateString);
+    const month = date.toLocaleString("en-US", { month: "short" }).toUpperCase();
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${month} ${day}, ${date.getFullYear()}`;
+}
 
 function checkJourneyStatus(fromDateStr, toDateStr) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-
-    const startDate = new Date(fromDateStr);
+    const startDate = parseLocalDate(fromDateStr);
     startDate.setHours(0, 0, 0, 0);
-
-    const lastDate = new Date(toDateStr);
+    const lastDate = parseLocalDate(toDateStr);
     lastDate.setHours(0, 0, 0, 0);
 
-    if (startDate > today) {
-        return "Upcoming";
-    } else if (today >= startDate && today <= lastDate) {
-        return "Ongoing";
-    } else {
-        return "Past";
-    }
-};
+    if (lastDate < startDate) return "Invalid";
+    if (startDate > today) return "Upcoming";
+    if (today <= lastDate) return "Ongoing";
+    return "Past";
+}
 
 function sortJourneys(journeyData) {
-    const statusPriority = {
-        "Ongoing": 1,
-        "Upcoming": 2,
-        "Past": 3
-    };
-
+    const priority = { Ongoing: 1, Upcoming: 2, Past: 3, Invalid: 4 };
     return [...journeyData].sort((a, b) => {
         const statusA = checkJourneyStatus(a.fromDate, a.toDate);
         const statusB = checkJourneyStatus(b.fromDate, b.toDate);
 
-        if (statusPriority[statusA] !== statusPriority[statusB]) {
-            return statusPriority[statusA] - statusPriority[statusB];
+        if (statusA !== statusB) {
+            return priority[statusA] - priority[statusB];
         }
 
-        return new Date(b.fromDate) - new Date(a.fromDate);
+        if (statusA === "Ongoing") {
+            return parseLocalDate(a.toDate) - parseLocalDate(b.toDate);
+        }
+
+        if (statusA === "Upcoming") {
+            return parseLocalDate(a.fromDate) - parseLocalDate(b.fromDate);
+        }
+
+        return parseLocalDate(b.toDate) - parseLocalDate(a.toDate);
     });
 }
 
+function formatMoney(amount, currency) {
+    return `${Number(amount).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })} ${currency}`;
+}
 
 function JourneyPage() {
     const [journeys, setJourneys] = useState([]);
     const [sharedJourneys, setSharedJourneys] = useState([]);
+    const [balanceSummaries, setBalanceSummaries] = useState([]);
     const [openMenuId, setOpenMenuId] = useState(null);
+    const [activeFilter, setActiveFilter] = useState("All");
     const navigate = useNavigate();
 
+    const summariesByJourneyId = useMemo(
+        () => new Map(balanceSummaries.map((summary) => [summary.journeyId, summary])),
+        [balanceSummaries]
+    );
+
+    const allJourneys = useMemo(
+        () => [...journeys, ...sharedJourneys],
+        [journeys, sharedJourneys]
+    );
+
+    const filterCounts = useMemo(() => ({
+        All: allJourneys.length,
+        Ongoing: allJourneys.filter(
+            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === "Ongoing"
+        ).length,
+        Upcoming: allJourneys.filter(
+            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === "Upcoming"
+        ).length,
+        Past: allJourneys.filter(
+            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === "Past"
+        ).length,
+    }), [allJourneys]);
+
+    function filterJourneys(journeyData) {
+        if (activeFilter === "All") return journeyData;
+        return journeyData.filter(
+            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === activeFilter
+        );
+    }
 
     useEffect(() => {
-        const token = localStorage.getItem("authToken");
-
-        if (!token) {
+        if (!localStorage.getItem("authToken")) {
             navigate("/login");
             return;
         }
 
         async function loadJourneys() {
             try {
-                const [journeyData, sharedJourneyData] = await Promise.all([
+                const [owned, shared, summaries] = await Promise.all([
                     getJourneys(),
-                    getSharedJourneys()
+                    getSharedJourneys(),
+                    getJourneyBalanceSummaries(),
                 ]);
-
-                setJourneys(sortJourneys(journeyData));
-                setSharedJourneys(sortJourneys(sharedJourneyData));
+                setJourneys(sortJourneys(owned));
+                setSharedJourneys(sortJourneys(shared));
+                setBalanceSummaries(summaries || []);
             } catch (error) {
                 console.error(error);
                 localStorage.removeItem("authToken");
@@ -96,257 +149,306 @@ function JourneyPage() {
         loadJourneys();
     }, [navigate]);
 
-    async function handleLogout(event) {
-        localStorage.removeItem('authToken');
-        navigate("/login");
-    }
-
     async function handleDeleteJourney(journeyId) {
+        if (!confirm("🗑️ Are you sure you want to delete this journey?")) return;
         try {
-            const confirmed = confirm("🗑️ Are you sure you want to delete this journey?");
-            if (!confirmed) {
-                return;
-            }
-
             await deleteJourney(journeyId);
-
-            setJourneys(journeys.filter(journey => journey.id !== journeyId));
+            setJourneys((current) => current.filter((journey) => journey.id !== journeyId));
+            setBalanceSummaries((current) =>
+                current.filter((summary) => summary.journeyId !== journeyId)
+            );
             alert("✅ Journey deleted successfully!");
         } catch (error) {
-            console.log(error);
+            console.error(error);
             alert("❌ Delete failed! Please try again.");
         }
-
-        
     }
 
-    function handleMenuClick(journeyId) {
-        if (openMenuId === journeyId) {
-            setOpenMenuId(null);
-        } else {
-            setOpenMenuId(journeyId);
+    function openTransactions(journey, shared, balanceTab) {
+        const journeyId = journey.id ?? journey.journeyId;
+        navigate(`/journeys/${journeyId}/transactions`, {
+            state: {
+                ...(shared ? {
+                    permission: journey.permission,
+                    ownerEmail: journey.ownerEmail,
+                } : {}),
+                openBalanceModal: Boolean(balanceTab),
+                balanceTab,
+            },
+        });
+    }
+
+    function getBalanceStatus(summary) {
+        if (!summary?.hasSplitActivity) {
+            return {
+                statusClass: "empty",
+                statusText: "No shared expenses",
+                StatusIcon: FaReceipt,
+                canViewBalance: false,
+            };
         }
+
+        const balances = summary.balances || [];
+        const activeBalances = balances.filter(
+            (item) => Number(item.amountOwed) > 0 || Number(item.amountReceivable) > 0
+        );
+        const pendingBalances = balances.filter(
+            (item) => Number(item.pendingSentAmount) > 0
+        );
+
+        let statusClass = summary.unsettledBalanceCount > 0 ? "multiple" : "settled";
+        let statusText = summary.unsettledBalanceCount > 0
+            ? `${summary.unsettledBalanceCount} unsettled balance${
+                summary.unsettledBalanceCount === 1 ? "" : "s"
+            } in this trip`
+            : "Everyone is settled up";
+        let StatusIcon = summary.unsettledBalanceCount > 0 ? FaUsers : FaCheckCircle;
+
+        if (pendingBalances.length === 1) {
+            statusClass = "pending";
+            statusText = `${formatMoney(
+                pendingBalances[0].pendingSentAmount,
+                pendingBalances[0].currency
+            )} awaiting confirmation`;
+            StatusIcon = FaClock;
+        } else if (pendingBalances.length > 1) {
+            statusClass = "pending";
+            statusText = `${summary.myPendingPaymentCount} payments awaiting confirmation`;
+            StatusIcon = FaClock;
+        } else if (activeBalances.length === 1) {
+            const balance = activeBalances[0];
+            if (Number(balance.amountOwed) > 0) {
+                statusClass = "owes";
+                statusText = `You owe ${formatMoney(balance.amountOwed, balance.currency)}`;
+                StatusIcon = FaMoneyBillWave;
+            } else {
+                statusClass = "receivable";
+                statusText = `You are owed ${formatMoney(balance.amountReceivable, balance.currency)}`;
+                StatusIcon = FaHandHoldingUsd;
+            }
+        } else if (activeBalances.length > 1) {
+            statusClass = "multiple";
+            statusText = `You have balances in ${activeBalances.length} currencies`;
+            StatusIcon = FaUsers;
+        }
+
+        return { statusClass, statusText, StatusIcon, canViewBalance: true };
+    }
+
+    function renderBalanceStatus(summary, journey, shared) {
+        const {
+            statusClass,
+            statusText,
+            StatusIcon,
+            canViewBalance,
+        } = getBalanceStatus(summary);
+
+        const content = (
+            <>
+                <span className="journey-balance-copy">
+                    <StatusIcon aria-hidden="true" />
+                    <strong>{statusText}</strong>
+                </span>
+                {canViewBalance && (
+                    <span className="journey-balance-link">
+                        View balance <FaArrowRight aria-hidden="true" />
+                    </span>
+                )}
+            </>
+        );
+
+        if (!canViewBalance) {
+            return (
+                <div className={`journey-balance-status ${statusClass}`}>
+                    {content}
+                </div>
+            );
+        }
+
+        return (
+            <button
+                type="button"
+                className={`journey-balance-status ${statusClass}`}
+                onClick={(event) => {
+                    event.stopPropagation();
+                    openTransactions(journey, shared, "balance");
+                }}
+            >
+                {content}
+            </button>
+        );
+    }
+
+    function renderJourneyCard(journey, shared = false) {
+        const journeyId = journey.id ?? journey.journeyId;
+        const summary = summariesByJourneyId.get(journeyId);
+        const startDate = parseLocalDate(journey.fromDate);
+        const endDate = parseLocalDate(journey.toDate);
+        const hasValidDates = endDate >= startDate;
+        const totalDays = hasValidDates
+            ? Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1
+            : null;
+        const status = checkJourneyStatus(journey.fromDate, journey.toDate);
+
+        return (
+            <div key={journeyId}>
+                <div className="journey-card" onClick={() => openTransactions(journey, shared)}>
+                    <div className="journey-card-header">
+                        <div className="journey-card-title">{journey.journeyName}</div>
+                        <div className="journey-time-currency">
+                            {summary?.awaitingMyConfirmationCount > 0 && (
+                                <button
+                                    type="button"
+                                    className="journey-payment-bell"
+                                    title={`${summary.awaitingMyConfirmationCount} payment${
+                                        summary.awaitingMyConfirmationCount === 1 ? "" : "s"
+                                    } awaiting your confirmation`}
+                                    aria-label="Open payments awaiting your confirmation"
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        openTransactions(journey, shared, "history");
+                                    }}
+                                >
+                                    <FaBell />
+                                    <span>{summary.awaitingMyConfirmationCount}</span>
+                                </button>
+                            )}
+                            <div className={`journey-time ${status.toLowerCase()}`}>{status}</div>
+                            <div className="journey-currency">{journey.defaultCurrency}</div>
+                        </div>
+                    </div>
+
+                    <div className="journey-route">
+                        {!shared && <FaEarthAmericas />}
+                        {journey.originCountry} <GiAirplaneDeparture /> {journey.destinationCountry}
+                    </div>
+                    <div className="journey-dates">
+                        <CiCalendarDate style={{ fontSize: "20px" }} />
+                        {formatJourneyDate(journey.fromDate)} - {formatJourneyDate(journey.toDate)}
+                    </div>
+                    <div className="journey-date-and-share">
+                        <div className="journey-total-days">
+                            <FaCartFlatbedSuitcase />
+                            {hasValidDates
+                                ? `${totalDays} ${totalDays === 1 ? "day" : "days"}`
+                                : "End date must be after start date"}
+                        </div>
+                        {!shared && journey.shared && (
+                            <div
+                                className="journey-share"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    navigate(`/journeys/${journeyId}/shares`);
+                                }}
+                            >
+                                <FaShareNodes /> Shared with {journey.sharedUserCount}{" "}
+                                {journey.sharedUserCount === 1 ? "person" : "people"}
+                            </div>
+                        )}
+                    </div>
+
+                    {shared && (
+                        <div className="shared-journey-info">
+                            <span className="shared-by">
+                                <FaUserGroup /> Shared by: {journey.ownerEmail}
+                            </span>
+                            <span className={`permission-badge ${journey.permission.toLowerCase()}`}>
+                                {journey.permission === "READ" ? "READ ONLY" : "CAN EDIT"}
+                            </span>
+                        </div>
+                    )}
+
+                    <div className="journey-card-footer">
+                        {renderBalanceStatus(summary, journey, shared)}
+                        {!shared && (
+                            <div className="journey-actions">
+                                {openMenuId === journeyId && (
+                                    <div className="inline-actions">
+                                        <button className="share-button" onClick={(event) => {
+                                            event.stopPropagation();
+                                            navigate(`/journeys/${journeyId}/shares`);
+                                        }}><FaShareNodes /> Share</button>
+                                        <button className="btn-primary edit-button" onClick={(event) => {
+                                            event.stopPropagation();
+                                            navigate(`/journeys/${journeyId}/edit`);
+                                        }}><FaPen /> Edit</button>
+                                        <button className="btn-danger" onClick={(event) => {
+                                            event.stopPropagation();
+                                            handleDeleteJourney(journeyId);
+                                        }}><FaTrash /></button>
+                                    </div>
+                                )}
+                                <button className="menu-button" onClick={(event) => {
+                                    event.stopPropagation();
+                                    setOpenMenuId(openMenuId === journeyId ? null : journeyId);
+                                }}>
+                                    {openMenuId === journeyId ? <FaXmark /> : <FaEllipsisVertical />}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
     }
 
     return (
         <AppLayout title="My Journeys">
             <div className="page-container">
-                <div>
-                    <button className="create-journey-bttn" onClick={() => navigate("/journeys/createjourney")}><FaPlus style={{ fontSize: '15px' }}/> New Journey</button>  
-                </div>
-                <div className="journey-list">
-                    
+                <div className="journey-toolbar">
+                    <button
+                        className="create-journey-bttn"
+                        onClick={() => navigate("/journeys/createjourney")}
+                    >
+                        <FaPlus /> New Journey
+                    </button>
 
-                    {journeys.map((journey) => {
-                            const diffTime = Math.abs(new Date(journey.toDate) - new Date(journey.fromDate));
-                            const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-                            const journeyStatus = checkJourneyStatus(journey.fromDate, journey.toDate);
-                            let journeyStatusClass = "";
-                            if (journeyStatus === "Ongoing") {
-                                journeyStatusClass = "ongoing";
-                            } else if (journeyStatus === "Upcoming") {
-                                journeyStatusClass = "upcoming";
-                            } else {
-                                journeyStatusClass = "past";
-                            }
-                        
-                            return (
-                        <div key={journey.id}>
-                            <div className="journey-card" onClick={() => navigate(`/journeys/${journey.id}/transactions`)}>
-
-                                <div className="journey-card-header">
-                                    <div className="journey-card-title">{journey.journeyName}</div>
-
-                                    <div className="journey-time-currency">
-                                        <div className={"journey-time" + " " + journeyStatusClass}>{journeyStatus}</div>
-                                        <div className="journey-currency">{journey.defaultCurrency}</div>
-                                    </div>
-
-                                </div>
-
-
-
-                                <div className="journey-route">
-                                    <FaEarthAmericas /> {journey.originCountry} <GiAirplaneDeparture /> {journey.destinationCountry}
-                                </div>
-
-                                <div className="journey-dates">
-                                    <CiCalendarDate style={{ fontSize: '20px'}}/> {journey.fromDate} - {journey.toDate}
-                                </div>
-
-                                <div className="journey-date-and-share">
-                                    <div className="journey-total-days">
-                                        <FaCartFlatbedSuitcase style={{ color: "#a9a9a9", marginRight: "6px", fontSize: "18px" }} /> 
-                                        {totalDays} {totalDays > 1 ? "days" : "day"}
-                                    </div>
-                                    
-                                    {journey.shared && (
-                                        <div className="journey-share" onClick={(e) => {e.stopPropagation(); navigate(`/journeys/${journey.id}/shares`);}}>
-                                            <FaShareNodes /> Shared with {journey.sharedUserCount} {journey.sharedUserCount === 1 ? ("person") : ("people")}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="journey-card-footer">
-                                    <div className="journey-duration">
-                                        <GiPalmTree style={{ color: "#00a141", marginRight: "6px", fontSize: "20px" }} /> 
-                                        <FaCarSide  className="hide-on-mobile" style={{ color: "crimson", marginRight: "8px", fontSize: "20px" }} />
-                                        <PiBeachBallDuotone style={{ color: "#e74c3c", marginRight: "6px", fontSize: "20px" }} />
-                                        <GoSun style={{ color: "#f39c12", marginRight: "8px", fontSize: "20px" }} />
-
-                                    </div>
-
-                                    <div className="journey-actions">
-                                        {openMenuId === journey.id && (
-                                            <div className="inline-actions">
-                                                <button className="share-button" onClick={(e) => {e.stopPropagation(); navigate(`/journeys/${journey.id}/shares`)}}> <FaShareNodes /> Share</button>
-                                                <button className="btn-primary edit-button" onClick={(e) => {e.stopPropagation(); navigate(`/journeys/${journey.id}/edit`);}}> <FaPen /> Edit</button>
-                                                <button className="btn-danger" onClick={(e) => {e.stopPropagation(); handleDeleteJourney(journey.id);}}><FaTrash /></button>
-                                            </div>
-                                        )}
-
-                                        {openMenuId === journey.id ? (
-                                            <button className="menu-button" onClick={(e) => { e.stopPropagation();
-                                                    handleMenuClick(openMenuId === journey.id ? null : journey.id);}}>
-                                                <FaXmark />
-                                            </button>
-                                        ) : (
-                                            <button className="menu-button" onClick={(e) => { e.stopPropagation();
-                                                    handleMenuClick(openMenuId === journey.id ? null : journey.id);}}>
-                                                <FaEllipsisVertical />
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-
-                            </div>
-                        </div>);
-                    })}
-                </div>
-
-            {sharedJourneys.length > 0 && (
-    <>
-        <h2 className="journey-section-title">Shared With Me</h2>
-
-        <div className="journey-list">
-            {sharedJourneys.map((journey) => {
-                const diffTime = Math.abs(
-                    new Date(journey.toDate) - new Date(journey.fromDate)
-                );
-
-                const totalDays =
-                    Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-
-                const journeyStatus = checkJourneyStatus(
-                    journey.fromDate,
-                    journey.toDate
-                );
-
-                let journeyStatusClass = "";
-
-                if (journeyStatus === "Ongoing") {
-                    journeyStatusClass = "ongoing";
-                } else if (journeyStatus === "Upcoming") {
-                    journeyStatusClass = "upcoming";
-                } else {
-                    journeyStatusClass = "past";
-                }
-
-                return (
-                    <div key={journey.journeyId}>
-                        <div
-                            className="journey-card"
-                            onClick={() =>
-                                navigate(
-                                    `/journeys/${journey.journeyId}/transactions`,
-                                    {
-                                        state: {
-                                            permission: journey.permission,
-                                            ownerEmail: journey.ownerEmail
-                                        }
-                                    }
-                                )
-                            }
-                        >
-                            <div className="journey-card-header">
-                                <div className="journey-card-title">
-                                    {journey.journeyName}
-                                </div>
-
-                                <div className="journey-time-currency">
-                                    <div
-                                        className={
-                                            "journey-time " +
-                                            journeyStatusClass
-                                        }
-                                    >
-                                        {journeyStatus}
-                                    </div>
-
-                                    <div className="journey-currency">
-                                        {journey.defaultCurrency}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="journey-route">
-                                {journey.originCountry}
-                                <GiAirplaneDeparture />
-                                {journey.destinationCountry}
-                            </div>
-
-                            <div className="journey-dates">
-                                <CiCalendarDate
-                                    style={{ fontSize: "20px" }}
-                                />
-                                {journey.fromDate} - {journey.toDate}
-                            </div>
-
-                            <div className="journey-total-days">
-                                <FaCartFlatbedSuitcase style={{ color: "#a9a9a9", marginRight: "6px", fontSize: "18px" }} /> 
-                                    {totalDays} {totalDays > 1 ? "days" : "day"}
-                            </div>
-
-                            <div className="shared-journey-info">
-                                <span className="shared-by">
-                                    <FaUserGroup style={{color: "#a3a2a2"}}/> Shared by: {journey.ownerEmail}
-                                </span>
-
-                                <span
-                                    className={`permission-badge ${journey.permission.toLowerCase()}`}
-                                >
-                                    {journey.permission === "READ"
-                                        ? "READ ONLY"
-                                        : "CAN EDIT"}
-                                </span>
-                            </div>
-
-                            <div className="journey-card-footer">
-                                <div className="journey-duration">
-                                    <GiPalmTree style={{ color: "#00a141", marginRight: "6px", fontSize: "20px" }} /> 
-                                    <FaCarSide  className="hide-on-mobile" style={{ color: "crimson", marginRight: "8px", fontSize: "20px" }} />
-                                    <PiBeachBallDuotone style={{ color: "#e74c3c", marginRight: "6px", fontSize: "20px" }} />
-                                    <GoSun style={{ color: "#f39c12", marginRight: "8px", fontSize: "20px" }} />
-                                </div>
-                            </div>
-
-                        </div>
+                    <div className="journey-filters" aria-label="Filter journeys by status">
+                        {["All", "Ongoing", "Upcoming", "Past"].map((filter) => (
+                            <button
+                                key={filter}
+                                type="button"
+                                className={activeFilter === filter ? "active" : ""}
+                                onClick={() => setActiveFilter(filter)}
+                            >
+                                {filter}
+                                <span>{filterCounts[filter]}</span>
+                            </button>
+                        ))}
                     </div>
-                );
-            })}
-        </div>
-    </>
-)}
+                </div>
 
+                {filterJourneys(journeys).length > 0 ? (
+                    <div className="journey-list">
+                        {filterJourneys(journeys).map((journey) => renderJourneyCard(journey))}
+                    </div>
+                ) : (
+                    <div className="journey-empty-state">
+                        No {activeFilter === "All" ? "" : `${activeFilter.toLowerCase()} `}journeys.
+                    </div>
+                )}
+
+                {sharedJourneys.length > 0 && (
+                    <>
+                        <h2 className="journey-section-title">Shared With Me</h2>
+                        {filterJourneys(sharedJourneys).length > 0 ? (
+                            <div className="journey-list">
+                                {filterJourneys(sharedJourneys).map(
+                                    (journey) => renderJourneyCard(journey, true)
+                                )}
+                            </div>
+                        ) : (
+                            <div className="journey-empty-state">
+                                No shared {activeFilter === "All"
+                                    ? ""
+                                    : `${activeFilter.toLowerCase()} `}journeys.
+                            </div>
+                        )}
+                    </>
+                )}
             </div>
-
-
-
-            
         </AppLayout>
-
     );
-
 }
 
 export default JourneyPage;
