@@ -3,12 +3,8 @@
     align-items: center;
     gap: 5px;
     margin: 0;
-    border: 1.5px solid rgba(255, 0, 0, 0.202);
-    background: transparent;
-    color: red;
     font-size: 20px;
     font-weight: 500;
-    transition: transform .5s, background-color .5s;
 }
 
 .journey-toolbar {
@@ -80,11 +76,6 @@
     color: #64748b;
     text-align: center;
     font-weight: 600;
-}
-
-.create-journey-bttn:hover {
-    transform: translateY(-5%);
-    background: rgba(255, 158, 158, 0.191);
 }
 
 .journey-list {
@@ -339,11 +330,11 @@
 
 @media (max-width: 768px) {
     .mobile-header-actions .create-journey-bttn {
+        color: #fe4705;
         min-height: 44px;
         padding: 6px 10px;
         font-size: 0.875rem;
         white-space: nowrap;
-        background: white;
     }
     .journey-toolbar > .create-journey-bttn { display: none; }
     .journey-toolbar {
@@ -373,5 +364,22 @@
     .journey-date-and-share, .shared-journey-info {
         align-items: flex-start;
         flex-direction: column;
+    }
+}
+
+.app-layout .journey-toolbar > .create-journey-bttn {
+    padding: 8px 14px;
+    color: #fe4705;
+    border-color: transparent;
+    border-color: #feb397;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+@media (hover: hover) {
+    .app-layout .journey-toolbar > .create-journey-bttn:hover {
+        background: #feefeb;
     }
 }

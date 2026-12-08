@@ -71,3 +71,8 @@
         padding-bottom: max(16px, env(safe-area-inset-bottom));
     }
 }
+
+.notification-bell-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+}

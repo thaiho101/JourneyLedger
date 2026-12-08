@@ -147,7 +147,8 @@ export default function NotificationBell({ onActions }) {
                     dialog.current.showModal();
                     void load(true);
                 }}>
-                <FaBell aria-hidden="true" />
+                {/* <FaBell aria-hidden="true" /> */}
+                <span className="notification-bell-icon" aria-hidden="true">🔔</span>
                 {newCount > 0 && <span className="notification-new-count">{newCount > 99 ? "99+" : newCount}</span>}
                 {actions.length > 0 && <span className="notification-action-count">{actions.length}</span>}
             </button>

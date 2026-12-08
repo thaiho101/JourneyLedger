@@ -7,11 +7,14 @@ import java.util.stream.Collectors;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.fortuneterm.journeyledger.dto.CategorySummaryResponse;
 import com.fortuneterm.journeyledger.dto.CreateTransactionRequest;
 import com.fortuneterm.journeyledger.dto.TransactionResponse;
 import com.fortuneterm.journeyledger.dto.TransactionSplitResponse;
+import com.fortuneterm.journeyledger.dto.TransactionSplitRequest;
 import com.fortuneterm.journeyledger.dto.UpdateTransactionRequest;
 import com.fortuneterm.journeyledger.entity.AppNotification;
 import com.fortuneterm.journeyledger.entity.Journey;
@@ -24,6 +27,7 @@ import com.fortuneterm.journeyledger.entity.TransactionSplit;
 import com.fortuneterm.journeyledger.entity.User;
 import com.fortuneterm.journeyledger.enums.SplitType;
 import com.fortuneterm.journeyledger.enums.TransactionCategory;
+import com.fortuneterm.journeyledger.enums.TransactionType;
 import com.fortuneterm.journeyledger.exception.JourneyIdNotFoundException;
 import com.fortuneterm.journeyledger.exception.TransactionNotFoundException;
 import com.fortuneterm.journeyledger.exception.UserNotFoundException;
@@ -68,7 +72,7 @@ public class TransactionService {
         transaction.setTransactionDate(req.getTransactionDate());
         transaction.setCategory(req.getCategory());
 
-        transactionSplitService.applySplitConfiguration(transaction,
+        applySplitConfiguration(transaction,
                                                         req.getPaidByUserId(),
                                                         req.getSplitType(),
                                                         req.getSplits(),
@@ -125,7 +129,7 @@ public class TransactionService {
         transaction.setTransactionDate(req.getTransactionDate());
         transaction.setCategory(req.getCategory());
 
-        transactionSplitService.applySplitConfiguration(
+        applySplitConfiguration(
                                                         transaction,
                                                         req.getPaidByUserId(),
                                                         req.getSplitType(),
@@ -184,6 +188,28 @@ public class TransactionService {
 
                     return new CategorySummaryResponse(category, categoryTotal, percentage);
                 }).toList();
+    }
+
+    private void applySplitConfiguration(Transaction transaction, Long payerId,
+                                         SplitType splitType, List<TransactionSplitRequest> splits, User actor) {
+        if (splitType != SplitType.TREAT) {
+            transactionSplitService.applySplitConfiguration(transaction, payerId, splitType, splits, actor);
+            return;
+        }
+
+        if (transaction.getType() != TransactionType.EXPENSE || payerId == null
+                || (splits != null && !splits.isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Treat the group requires an expense and a payer, with no individual shares");
+        }
+
+        Journey journey = transaction.getJourney();
+        User payer = userRepository.findById(payerId)
+                .orElseThrow(() -> new UserNotFoundException("Payer not found"));
+        journeyShareService.validateReadAccess(journey, payer);
+        transactionSplitService.applySplitConfiguration(transaction, null, SplitType.NONE, List.of(), actor);
+        transaction.setPaidBy(payer);
+        transaction.setSplitType(SplitType.TREAT);
     }
 
     private TransactionResponse toResponse(Transaction transaction) {

@@ -119,7 +119,7 @@ public class JourneyBalanceService {
         for (Transaction transaction : transactions) {
             if (transaction.getType() == TransactionType.EXPENSE
                     && transaction.getSplitType() != null
-                    && transaction.getSplitType() != SplitType.NONE
+                    && transaction.getSplitType().hasShares()
                     && transaction.getPaidBy() != null
                     && !transaction.getSplits().isEmpty()) {
                 hasSplitActivity = true;
@@ -263,7 +263,7 @@ public class JourneyBalanceService {
         if (transaction.getType() != TransactionType.EXPENSE
                 || transaction.getCurrency() != currency
                 || transaction.getSplitType() == null
-                || transaction.getSplitType() == SplitType.NONE
+                || !transaction.getSplitType().hasShares()
                 || transaction.getPaidBy() == null) {
             return false;
         }
@@ -326,7 +326,7 @@ public class JourneyBalanceService {
         }
 
         if (transaction.getSplitType() == null
-                || transaction.getSplitType() == SplitType.NONE) {
+                || !transaction.getSplitType().hasShares()) {
             return;
         }
 

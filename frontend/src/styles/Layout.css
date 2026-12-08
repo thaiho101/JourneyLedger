@@ -174,7 +174,8 @@
 .topbar .header-back-btn,
 .topbar .header-logout,
 .topbar .notification-trigger,
-.topbar .balance-trigger-button {
+.topbar .balance-trigger-button,
+.app-layout .create-journey-bttn {
     color: #173e5a;
     background: rgba(255, 255, 255, 0.23);
     border: 1px solid rgba(255, 255, 255, 0.48);
@@ -188,7 +189,8 @@
     .topbar .header-back-btn:hover,
     .topbar .header-logout:hover,
     .topbar .notification-trigger:hover,
-    .topbar .balance-trigger-button:hover {
+    .topbar .balance-trigger-button:hover,
+    .app-layout .create-journey-bttn:hover {
         background: rgba(255, 255, 255, 0.38);
     }
 }
