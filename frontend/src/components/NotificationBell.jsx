@@ -152,6 +152,16 @@ export default function NotificationBell({ onActions }) {
                 {actions.length > 0 && <span className="notification-action-count">{actions.length}</span>}
             </button>
             <dialog ref={dialog} className="notification-panel" aria-label="Notifications"
+                onClick={(event) => {
+                    if (event.target !== event.currentTarget) return;
+
+                    const panel = event.currentTarget;
+                    const { left, right, top, bottom } = panel.getBoundingClientRect();
+                    const outside = event.clientX < left || event.clientX >= right
+                        || event.clientY < top || event.clientY >= bottom;
+
+                    if (outside) panel.close();
+                }}
                 onClose={() => trigger.current?.focus()}>
                 <header><strong>Notifications</strong>
                     <button type="button" onClick={() => dialog.current.close()} aria-label="Close notifications">×</button>
