@@ -28,6 +28,7 @@ import com.fortuneterm.journeyledger.repository.JourneyShareRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
 
 import org.springframework.security.core.Authentication;
+import com.fortuneterm.journeyledger.repository.AppNotificationRepository;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -55,6 +56,9 @@ class JourneyShareServiceTest {
 
     @InjectMocks
     private JourneyShareService journeyShareService;
+
+    @Mock
+private AppNotificationRepository notificationRepository;
 
     @Test
     void validateReadAccess_shouldAllowOwner() {

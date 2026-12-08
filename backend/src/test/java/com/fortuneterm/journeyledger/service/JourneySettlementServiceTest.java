@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -45,6 +46,7 @@ class JourneySettlementServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private JourneyShareService journeyShareService;
     @Mock private JourneyBalanceService journeyBalanceService;
+    @Mock private com.fortuneterm.journeyledger.repository.AppNotificationRepository notificationRepository;
     @Mock private Authentication authentication;
 
     @InjectMocks
@@ -172,6 +174,10 @@ class JourneySettlementServiceTest {
         assertEquals(SettlementStatus.CONFIRMED, response.getStatus());
         assertEquals(creditor.getId(), response.getRespondedByUserId());
         assertNotNull(response.getRespondedAt());
+        verify(notificationRepository).save(argThat(notification ->
+                "PAYMENT_CONFIRMED".equals(notification.getKind())
+                        && debtor.getId().equals(notification.getRecipientId())
+                        && Long.valueOf(50L).equals(notification.getSourceId())));
     }
 
     @Test
@@ -232,6 +238,10 @@ class JourneySettlementServiceTest {
         assertEquals(SettlementStatus.REJECTED, response.getStatus());
         assertEquals("Payment not received", response.getRejectionReason());
         assertEquals(creditor.getId(), response.getRespondedByUserId());
+        verify(notificationRepository).save(argThat(notification ->
+                "PAYMENT_REJECTED".equals(notification.getKind())
+                        && debtor.getId().equals(notification.getRecipientId())
+                        && Long.valueOf(60L).equals(notification.getSourceId())));
     }
 
     @Test
@@ -271,6 +281,10 @@ class JourneySettlementServiceTest {
 
         assertEquals(SettlementStatus.CANCELLED, response.getStatus());
         assertEquals(debtor.getId(), response.getRespondedByUserId());
+        verify(notificationRepository).save(argThat(notification ->
+                "PAYMENT_CANCELLED".equals(notification.getKind())
+                        && creditor.getId().equals(notification.getRecipientId())
+                        && Long.valueOf(70L).equals(notification.getSourceId())));
         verify(settlementRepository).save(settlement);
         verify(settlementRepository, never()).delete(settlement);
     }

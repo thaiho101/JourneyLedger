@@ -4,6 +4,9 @@ import java.util.List;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.fortuneterm.journeyledger.entity.AppNotification;
+import com.fortuneterm.journeyledger.repository.AppNotificationRepository;
 
 import com.fortuneterm.journeyledger.dto.ShareJourneyRequest;
 import com.fortuneterm.journeyledger.dto.ShareJourneyResponse;
@@ -33,6 +36,9 @@ public class JourneyShareService {
     private final UserRepository userRepository;
     private final JourneyShareRepository journeyShareRepository;
     
+    private final AppNotificationRepository notificationRepository;
+
+    @Transactional
     public ShareJourneyResponse shareJourney(Long journeyId, ShareJourneyRequest req, Authentication authentication) {
         String ownerEmail = authentication.getName();
 
@@ -68,7 +74,13 @@ public class JourneyShareService {
         journeyShare.setUser(sharedUser);
         journeyShare.setPermission(req.getPermission());
 
-        journeyShareRepository.save(journeyShare);
+        JourneyShare savedShare = journeyShareRepository.save(journeyShare);
+        AppNotification notification = new AppNotification();
+        notification.setKind("SHARE");
+        notification.setSourceId(savedShare.getId());
+        notification.setJourneyId(journeyId);
+        notification.setRecipientId(sharedUser.getId());
+        notificationRepository.save(notification);
 
         return new ShareJourneyResponse(sharedUser.getId(), sharedUser.getEmail(), journeyShare.getPermission());
     }

@@ -699,11 +699,207 @@
     background-color: #f5f7fb;
 }
 
-.action-buttons {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
+.transaction-table thead th:last-child,
+.transaction-table td.action-buttons {
+    box-sizing: border-box;
+    width: 84px;
+    min-width: 84px;
+    padding: 8px;
+    text-align: center;
+    vertical-align: middle;
 }
+
+.transaction-table td.action-buttons {
+    display: table-cell;
+}
+
+.transaction-table .transaction-action-trigger {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    vertical-align: middle;
+    font-size: 14px;
+    color: #173e5a;
+    background: #edf5fa;
+    border: 1px solid #dbe8f0;
+    border-radius: 11px;
+    cursor: pointer;
+}
+
+.transaction-table .transaction-action-trigger:hover,
+.transaction-table .transaction-action-trigger[aria-expanded="true"] {
+    background: #deedf7;
+    border-color: #b9d3e5;
+}
+
+.transaction-table .transaction-action-trigger:focus-visible {
+    outline: 2px solid #2b82b8;
+    outline-offset: 2px;
+}
+
+.transaction-action-panel {
+    position: fixed;
+    z-index: 1100;
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 5px;
+    background: #fff;
+    border: 1px solid #dbe5ee;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px #173e5a26;
+}
+
+.transaction-description.has-treat {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: 36px;
+    padding-inline: 38px;
+    overflow-wrap: anywhere;
+}
+
+.transaction-treat-trigger {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.transaction-treat-trigger:hover,
+.transaction-treat-trigger[aria-expanded="true"] {
+    background: #fce7f3;
+}
+.transaction-treat-note { padding: 6px 8px; overflow-wrap: anywhere; }
+.transaction-treat-note svg { color: #9b235b; vertical-align: -0.1em; }
+
+.transaction-action-panel button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    text-align: left;
+    color: #173e5a;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.transaction-action-panel button:hover {
+    background: #edf5fa;
+}
+
+.transaction-action-panel .transaction-action-delete {
+    color: #b42318;
+}
+
+.transaction-details-dialog {
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    margin: auto;
+    padding: 20px;
+    color: #173e5a;
+    background: #fff;
+    border: 1px solid #dbe5ee;
+    border-radius: 16px;
+    overflow-wrap: anywhere;
+}
+
+.transaction-details-dialog::backdrop {
+    background: #0f172a55;
+}
+
+.transaction-details-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.transaction-details-heading h2 { margin: 0; }
+.transaction-details-heading button { min-width: 44px; min-height: 44px; }
+
+.transaction-details-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    margin: 8px 0 16px;
+}
+
+.transaction-details-summary p { min-width: 0; margin: 0; }
+.transaction-details-description {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+.transaction-details-description > span:last-child { min-width: 0; }
+.transaction-details-icon { flex-shrink: 0; }
+.transaction-details-icon .category-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+}
+.transaction-details-summary strong { margin-inline-start: auto; white-space: nowrap; }
+.transaction-details-dialog dl { margin: 0; }
+.transaction-details-dialog dt { font-weight: 600; }
+.transaction-details-dialog dd { margin: 2px 0 12px; }
+.transaction-details-dialog dt svg,
+.transaction-split-details h3 svg {
+    color: #52738a;
+    font-size: 0.85em;
+}
+.transaction-details-dialog dt .transaction-details-wallet { color: #0f766e; }
+.transaction-split-details h3 svg { color: #2563eb; }
+
+.transaction-split-details {
+    border-top: 1px solid #dbe5ee;
+    margin-top: 16px;
+    padding-top: 12px;
+}
+
+.transaction-split-details h3 { margin: 0 0 6px; font-size: 1rem; }
+.transaction-split-details p { margin: 6px 0; }
+.transaction-split-method {
+    display: inline-block;
+    padding: 3px 9px;
+    color: #235779;
+    background: #eaf4fb;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.transaction-split-shares {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0;
+}
+
+.transaction-split-shares li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 7px 0;
+}
+
+.transaction-split-shares li + li { border-top: 1px solid #edf2f6; }
 
 .table-card {
     overflow-y: auto;
@@ -790,37 +986,44 @@ tbody tr:nth-child(even) {
     font-size: 1rem;
 }
 
-.category-info.transportation .category-icon {
+.category-info.transportation .category-icon,
+.transaction-field-icon.transportation {
     background: #dbeafe;
     color: #2563eb;
 }
 
-.category-info.accommodation .category-icon {
+.category-info.accommodation .category-icon,
+.transaction-field-icon.accommodation {
     background: #ede9fe;
     color: #7c3aed;
 }
 
-.category-info.food .category-icon {
+.category-info.food .category-icon,
+.transaction-field-icon.food {
     background: #dcfce7;
     color: #16a34a;
 }
 
-.category-info.entertainment .category-icon {
+.category-info.entertainment .category-icon,
+.transaction-field-icon.entertainment {
     background: #fce7f3;
     color: #db2777;
 }
 
-.category-info.shopping .category-icon {
+.category-info.shopping .category-icon,
+.transaction-field-icon.shopping {
     background: #ffedd5;
     color: #ea580c;
 }
 
-.category-info.insurance .category-icon {
+.category-info.insurance .category-icon,
+.transaction-field-icon.insurance {
     background: #ccfbf1;
     color: #0f766e;
 }
 
-.category-info.other .category-icon {
+.category-info.other .category-icon,
+.transaction-field-icon.other {
     background: #e5e7eb;
     color: #4b5563;
 }
@@ -1222,6 +1425,26 @@ tbody tr:nth-child(even) {
     font-weight: 700;
 }
 
+.transaction-field-caption {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.transaction-field-caption .transaction-field-icon {
+    display: inline-flex;
+    font-size: 14px;
+    background: transparent;
+}
+
+.transaction-field-icon.field-blue {
+    color: #2563a6;
+}
+
+.transaction-field-icon.field-slate {
+    color: #52677d;
+}
+
 .modal-form-row input,
 .modal-form-row select {
     width: 100%;
@@ -1489,6 +1712,40 @@ tbody tr:nth-child(even) {
     box-shadow: 0 4px 10px rgba(22, 119, 232, 0.2);
 }
 
+.expense-sharing-selector {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.expense-sharing-selector button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 6px;
+}
+
+.expense-sharing-selector svg {
+    flex: 0 0 auto;
+}
+
+.expense-sharing-selector button:not(.active)[data-sharing-mode="SPLIT"] svg {
+    color: #2563eb;
+}
+
+.expense-sharing-selector button:not(.active)[data-sharing-mode="TREAT"] svg {
+    color: #a16207;
+}
+
+@media (max-width: 480px) {
+    .expense-sharing-selector button {
+        flex-direction: column;
+    }
+}
+
+.expense-sharing-selector + .edit-split-settings {
+    margin-top: 12px;
+}
+
 .transaction-amount-input {
     display: flex;
     align-items: center;
@@ -1547,6 +1804,10 @@ tbody tr:nth-child(even) {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
+    }
+
+    .summary-item-balance {
+        grid-column: 1 / -1;
     }
 
     .section-title,
@@ -1611,8 +1872,9 @@ tbody tr:nth-child(even) {
         min-width: 900px;
     }
 
-    .action-buttons {
-        flex-direction: column;
+    .transaction-table .transaction-action-trigger {
+        width: 44px;
+        height: 44px;
     }
 
     .fixed-col-date {

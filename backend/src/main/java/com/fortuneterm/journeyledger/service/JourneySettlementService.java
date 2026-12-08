@@ -15,6 +15,8 @@ import com.fortuneterm.journeyledger.dto.JourneyBalanceResponse;
 import com.fortuneterm.journeyledger.dto.RejectSettlementRequest;
 import com.fortuneterm.journeyledger.dto.SettlementResponse;
 import com.fortuneterm.journeyledger.entity.Journey;
+import com.fortuneterm.journeyledger.entity.AppNotification;
+import com.fortuneterm.journeyledger.repository.AppNotificationRepository;
 import com.fortuneterm.journeyledger.entity.JourneySettlement;
 import com.fortuneterm.journeyledger.entity.User;
 import com.fortuneterm.journeyledger.enums.Currency;
@@ -39,6 +41,7 @@ public class JourneySettlementService {
     private final UserRepository userRepository;
     private final JourneyShareService journeyShareService;
     private final JourneyBalanceService journeyBalanceService;
+    private final AppNotificationRepository notificationRepository;
 
     @Transactional
     public SettlementResponse createSettlement(
@@ -110,7 +113,14 @@ public class JourneySettlementService {
                         : request.getSettledAt()
         );
 
-        return toResponse(settlementRepository.save(settlement));
+        JourneySettlement savedSettlement = settlementRepository.save(settlement);
+        AppNotification notification = new AppNotification();
+        notification.setKind("PAYMENT");
+        notification.setSourceId(savedSettlement.getId());
+        notification.setJourneyId(journeyId);
+        notification.setRecipientId(toUser.getId());
+        notificationRepository.save(notification);
+        return toResponse(savedSettlement);
     }
 
     @Transactional(readOnly = true)
@@ -174,7 +184,7 @@ public class JourneySettlementService {
         settlement.setRespondedAt(LocalDateTime.now());
         settlement.setRejectionReason(null);
 
-        return toResponse(settlementRepository.save(settlement));
+        return saveOutcome(settlement, settlement.getFromUser());
     }
 
     @Transactional
@@ -210,7 +220,7 @@ public class JourneySettlementService {
         settlement.setRespondedBy(currentUser);
         settlement.setRespondedAt(LocalDateTime.now());
 
-        return toResponse(settlementRepository.save(settlement));
+        return saveOutcome(settlement, settlement.getFromUser());
     }
 
     @Transactional
@@ -239,7 +249,18 @@ public class JourneySettlementService {
         settlement.setRespondedBy(currentUser);
         settlement.setRespondedAt(LocalDateTime.now());
 
-        return toResponse(settlementRepository.save(settlement));
+        return saveOutcome(settlement, settlement.getToUser());
+    }
+
+    private SettlementResponse saveOutcome(JourneySettlement settlement, User recipient) {
+        JourneySettlement saved = settlementRepository.save(settlement);
+        AppNotification notification = new AppNotification();
+        notification.setKind("PAYMENT_" + saved.getStatus().name());
+        notification.setSourceId(saved.getId());
+        notification.setJourneyId(saved.getJourney().getId());
+        notification.setRecipientId(recipient.getId());
+        notificationRepository.save(notification);
+        return toResponse(saved);
     }
 
     private DebtResponse getOutstandingDebt(

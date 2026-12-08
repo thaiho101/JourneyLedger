@@ -122,7 +122,7 @@ class JourneyBalanceServiceTest {
     }
 
     @Test
-    void getJourneyBalance_shouldIgnoreNonExpenseAndUnsplitTransactions() {
+    void getJourneyBalance_shouldIgnoreNonExpenseUnsplitAndTreatTransactions() {
         Transaction deposit = createTransaction(
                 owner, "100.00", TransactionType.DEPOSIT, SplitType.EQUAL
         );
@@ -132,7 +132,12 @@ class JourneyBalanceServiceTest {
                 owner, "50.00", TransactionType.EXPENSE, SplitType.NONE
         );
 
-        prepareData(List.of(deposit, unsplit), List.of());
+        Transaction treat = createTransaction(
+                owner, "90.00", TransactionType.EXPENSE, SplitType.TREAT
+        );
+        addSplit(treat, user2, "90.00");
+
+        prepareData(List.of(deposit, unsplit, treat), List.of());
 
         JourneyBalanceResponse response = journeyBalanceService
                 .getJourneyBalance(10L, authentication);
