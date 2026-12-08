@@ -392,16 +392,21 @@ function JourneyPage() {
         );
     }
 
+    const newJourneyButton = (
+        <button
+            type="button"
+            className="create-journey-bttn"
+            onClick={() => navigate("/journeys/createjourney")}
+        >
+            <FaPlus aria-hidden="true" /> New Journey
+        </button>
+    );
+
     return (
-        <AppLayout title="My Journeys">
+        <AppLayout title="My Journeys" mobileTitleActions={newJourneyButton}>
             <div className="page-container">
                 <div className="journey-toolbar">
-                    <button
-                        className="create-journey-bttn"
-                        onClick={() => navigate("/journeys/createjourney")}
-                    >
-                        <FaPlus /> New Journey
-                    </button>
+                    {newJourneyButton}
 
                     <div className="journey-filters" aria-label="Filter journeys by status">
                         {["All", "Ongoing", "Upcoming", "Past"].map((filter) => (

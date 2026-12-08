@@ -20,7 +20,6 @@ import {
     FaEllipsisH,
     FaCalendarAlt
 } from "react-icons/fa";
-import { MdArrowBackIosNew } from "react-icons/md";
 
 
 
@@ -28,6 +27,10 @@ function TransactionPage() {
     const [transactions, setTransactions] = useState([]);
     const { journeyId } = useParams();
     const location = useLocation();
+    const focusTransactionId = location.state?.focusTransactionId;
+    const transactionDeleted = location.state?.transactionDeleted;
+    const transactionFocusKey = focusTransactionId == null ? null : location.key;
+    const [loadedTransactionFocusKey, setLoadedTransactionFocusKey] = useState(null);
     const [journeyName, setJourneyName] = useState("");
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
@@ -47,6 +50,17 @@ function TransactionPage() {
     const [balanceInitialTab, setBalanceInitialTab] = useState(
         location.state?.balanceTab || "balance"
     );
+    const [focusPaymentId, setFocusPaymentId] = useState(location.state?.focusPaymentId ?? null);
+    const [notificationActions, setNotificationActions] = useState([]);
+    const tripActionCount = notificationActions.filter(
+        (item) => String(item.journeyId) === String(journeyId)
+    ).length;
+    useEffect(() => {
+        if (!location.state?.openBalanceModal) return;
+        setFocusPaymentId(location.state.focusPaymentId ?? null);
+        setBalanceInitialTab(location.state.balanceTab || "balance");
+        setIsBalanceModalOpen(true);
+    }, [location.key, location.state]);
     const [newTransactionType, setNewTransactionType] = useState("EXPENSE");
     const [newTransactionAmount, setNewTransactionAmount] = useState("");
 
@@ -85,6 +99,7 @@ function TransactionPage() {
             return;
         }
 
+        let cancelled = false;
         async function loadTransactions() {
             try {
 
@@ -95,9 +110,11 @@ function TransactionPage() {
                 setCurrency(journey.defaultCurrency);
 
                 const transactionData = await getTransactions(journeyId);
+                if (cancelled) return;
                 transactionData.sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate));
 
                 setTransactions(transactionData);
+                setLoadedTransactionFocusKey(transactionFocusKey);
 
                 const summaryData = await getCategorySummary(journeyId);
                 setCategorySummary(summaryData);
@@ -108,6 +125,7 @@ function TransactionPage() {
                 await refreshJourneyBalance();
 
             } catch (error) {
+                if (cancelled) return;
                 localStorage.removeItem("authToken");
                 navigate("/login");
             }
@@ -115,7 +133,17 @@ function TransactionPage() {
 
         loadTransactions();
 
-    }, [journeyId, navigate]);
+        return () => { cancelled = true; };
+    }, [journeyId, navigate, transactionFocusKey]);
+
+    useEffect(() => {
+        if (!transactionFocusKey || loadedTransactionFocusKey !== transactionFocusKey || transactionDeleted) return;
+        const row = document.getElementById(`transaction-${focusTransactionId}`);
+        if (row) {
+            row.scrollIntoView({ block: "center", inline: "nearest" });
+            row.focus({ preventScroll: true });
+        }
+    }, [focusTransactionId, loadedTransactionFocusKey, transactionDeleted, transactionFocusKey]);
 
     useEffect(() => {
         if (editingTransactionId === null && !isAddModalOpen && !isBalanceModalOpen) {
@@ -167,6 +195,7 @@ function TransactionPage() {
     }
 
     async function openBalanceModal() {
+        setFocusPaymentId(null);
         setBalanceInitialTab("balance");
         setIsBalanceModalOpen(true);
         await refreshJourneyBalance();
@@ -674,9 +703,9 @@ function TransactionPage() {
 
     return (
         <AppLayout
+        onNotificationActions={setNotificationActions}
         title={
             <span className="journey-header-title">
-                <button className="back-to-journeys-btn" onClick={() => navigate(-1)}><MdArrowBackIosNew /></button>
                 <span className="journey-name">{journeyName}</span>
                 <span className="journey-duration">
                     <FaCalendarAlt className="journey-calendar-icon" />
@@ -691,8 +720,8 @@ function TransactionPage() {
                 onClick={openBalanceModal}
             >
                 <span>Trip Balance</span>
-                {!balanceLoading && !balanceError && journeyDebts.length > 0 && (
-                    <span className="balance-trigger-badge">{journeyDebts.length}</span>
+                {tripActionCount > 0 && (
+                    <span className="balance-trigger-badge">{tripActionCount}</span>
                 )}
             </button>
         }
@@ -778,6 +807,7 @@ function TransactionPage() {
                 journeyId={journeyId}
                 isOpen={isBalanceModalOpen}
                 initialTab={balanceInitialTab}
+                focusPaymentId={focusPaymentId}
                 onClose={() => {
                     setIsBalanceModalOpen(false);
                     setBalanceInitialTab("balance");
@@ -1107,6 +1137,9 @@ function TransactionPage() {
                 </div>
             )}
 
+            {transactionFocusKey && loadedTransactionFocusKey === transactionFocusKey
+                && (transactionDeleted || !transactions.some((item) => String(item.id) === String(focusTransactionId)))
+                && <p role="status">This transaction was deleted.</p>}
             <div className="table-card">
                 <table className="transaction-table">
                     <thead>
@@ -1122,7 +1155,8 @@ function TransactionPage() {
                     </thead>
                     <tbody>
                         {transactions.map((transaction) => (
-                            <tr key={transaction.id}>
+                            <tr key={transaction.id} id={`transaction-${transaction.id}`}
+                                tabIndex={String(transaction.id) === String(focusTransactionId) ? -1 : undefined}>
                                 <td className="fixed-col-date">{formatDate(transaction.transactionDate)}</td>
                                 <td>{transaction.category.charAt(0).toUpperCase() + transaction.category.slice(1).toLowerCase()}</td>
                                 <td>{transaction.description}</td>

@@ -4,8 +4,9 @@ import { FaRegUserCircle } from "react-icons/fa";
 import { MdOutlineTravelExplore, MdOutlineSettings, MdLogout } from "react-icons/md";
 import { IoIosLogOut } from "react-icons/io";
 import { FaArrowLeft } from "react-icons/fa6";
+import NotificationBell from "./NotificationBell";
 
-function AppLayout({ title, children, headerActions }) {
+function AppLayout({ title, children, headerActions, mobileTitleActions, onNotificationActions }) {
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -67,12 +68,31 @@ function AppLayout({ title, children, headerActions }) {
 
             <main className="main-area">
                 <header className="topbar">
-                    <div className="topbar-title">{title}</div>
+                    <div className="topbar-heading">
+                        {isTransactionPageActive && (
+                            <button
+                                type="button"
+                                className="header-back-btn"
+                                aria-label="Go back"
+                                onClick={() => location.key === "default" ? navigate("/journeys") : navigate(-1)}
+                            >
+                                <FaArrowLeft aria-hidden="true" />
+                            </button>
+                        )}
+                        <div className="topbar-title">{title}</div>
+                    </div>
+                    {(mobileTitleActions || headerActions) && (
+                        <div className="mobile-header-actions">
+                            {mobileTitleActions || headerActions}
+                        </div>
+                    )}
 
                     <div className="topbar-actions">
-                        {headerActions}
-                        <button className="btn-logout mobile-logout-hidden" onClick={handleLogout}>
-                            Log out
+                        {headerActions && <div className="desktop-header-actions">{headerActions}</div>}
+                        <NotificationBell onActions={onNotificationActions} />
+                        <button type="button" className="btn-logout header-logout" onClick={handleLogout} aria-label="Log out">
+                            <span>Log out</span>
+                            <MdLogout className="mobile-logout-icon" size={24} aria-hidden="true" />
                         </button>
                     </div>
                 </header>
@@ -106,21 +126,6 @@ function AppLayout({ title, children, headerActions }) {
                 </button>
             </div>
 
-            {isTransactionPageActive && (
-                <button onClick={() => navigate(-1)} className="mobile-back-btn">
-                    <FaArrowLeft />
-                </button>
-            )}
-
-            {headerActions && (
-                <div className="mobile-header-actions">
-                    {headerActions}
-                </div>
-            )}
-
-            <button className="btn-logout mobile-logout-btn" onClick={handleLogout}>
-                <MdLogout size={25} />
-            </button>
         </div>
     );
 }

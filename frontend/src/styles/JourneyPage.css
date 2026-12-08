@@ -338,7 +338,14 @@
 }
 
 @media (max-width: 768px) {
-    .create-journey-bttn { font-size: 17px; }
+    .mobile-header-actions .create-journey-bttn {
+        min-height: 44px;
+        padding: 6px 10px;
+        font-size: 0.875rem;
+        white-space: nowrap;
+        background: white;
+    }
+    .journey-toolbar > .create-journey-bttn { display: none; }
     .journey-toolbar {
         align-items: flex-start;
         flex-direction: column;
@@ -351,7 +358,7 @@
     }
     .journey-filters button { flex-shrink: 0; }
     .journey-list {
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
         gap: 20px;
         padding-bottom: 20px;
     }

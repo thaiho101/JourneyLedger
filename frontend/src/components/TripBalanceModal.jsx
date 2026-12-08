@@ -37,6 +37,7 @@ function TripBalanceModal({
     balanceError,
     refreshBalance,
     initialTab = "balance",
+    focusPaymentId = null,
 }) {
     const [activeTab, setActiveTab] = useState("balance");
     const [currentUser, setCurrentUser] = useState(null);
@@ -102,6 +103,11 @@ function TripBalanceModal({
         [settlements, currentUserId]
     );
 
+    useEffect(() => {
+        if (!isOpen || activeTab !== "history" || historyLoading || focusPaymentId == null) return;
+        document.getElementById(`payment-history-${focusPaymentId}`)?.scrollIntoView({ block: "nearest" });
+    }, [activeTab, focusPaymentId, historyLoading, isOpen, settlements]);
+
     if (!isOpen) return null;
 
     function getAvailableDebtAmount(debt) {
@@ -148,6 +154,7 @@ function TripBalanceModal({
         try {
             setSubmitting(true);
             await callback();
+            window.dispatchEvent(new Event("journey-notifications-changed"));
             await Promise.all([refreshBalance(), loadHistory()]);
             setAction(null);
             alert(`✅ ${successMessage}`);
@@ -342,7 +349,7 @@ function TripBalanceModal({
                             ) : (
                                 <div className="payment-history-list">
                                     {settlements.map((item) => (
-                                        <article className="payment-history-card" key={item.id}>
+                                        <article id={`payment-history-${item.id}`} className="payment-history-card" key={item.id}>
                                             <div className="payment-history-topline">
                                                 <span className={`settlement-status status-${item.status.toLowerCase()}`}>{item.status}</span>
                                                 <small>Payment #{item.id}</small>
