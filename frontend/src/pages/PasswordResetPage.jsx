@@ -1,7 +1,31 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { FaRegEye } from "react-icons/fa";
+import { PiEyeClosedDuotone } from "react-icons/pi";
+import { TbLockPassword } from "react-icons/tb";
 import { submitPasswordReset } from "../services/authService";
 import "../styles/Auth.css";
+
+function ResetPasswordField({ id, label, minLength, value, onChange }) {
+    const [visible, setVisible] = useState(false);
+
+    return (
+        <div className="auth-form-group">
+            <label htmlFor={id}>{label}</label>
+            <div className="input-form-group reset-password-input">
+                <span className="input-icon" aria-hidden="true"><TbLockPassword /></span>
+                <input id={id} type={visible ? "text" : "password"} autoComplete="new-password"
+                    minLength={minLength} maxLength={72} value={value}
+                    onChange={(event) => onChange(event.target.value)} required />
+                <button type="button" className="eye-icon password-visibility-button"
+                    aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
+                    onClick={() => setVisible((current) => !current)}>
+                    {visible ? <PiEyeClosedDuotone aria-hidden="true" /> : <FaRegEye aria-hidden="true" />}
+                </button>
+            </div>
+        </div>
+    );
+}
 
 export default function PasswordResetPage({ reset = false }) {
     const [token, setToken] = useState(() => reset ? window.location.hash.slice(1) : "");
@@ -63,23 +87,22 @@ export default function PasswordResetPage({ reset = false }) {
                     <p role="alert">Open the link from your email or <Link to="/forgot-password">request a new link</Link>.</p>
                 ) : (
                     <form className="auth-form" onSubmit={submit}>
-                        <div className="auth-form-group">
-                            <label htmlFor="reset-value">{reset ? "New password" : "Email address"}</label>
-                            <div className="input-form-group">
-                                <input id="reset-value" type={reset ? "password" : "email"}
-                                    autoComplete={reset ? "new-password" : "email"}
-                                    minLength={reset ? 12 : undefined} maxLength={reset ? 72 : 100}
-                                    value={value} onChange={(event) => setValue(event.target.value)} required />
+                        {reset ? (
+                            <>
+                                <ResetPasswordField id="reset-value" label="New password"
+                                    minLength={12} value={value} onChange={setValue} />
+                                <ResetPasswordField id="reset-confirmation" label="Confirm new password"
+                                    value={confirmation} onChange={setConfirmation} />
+                            </>
+                        ) : (
+                            <div className="auth-form-group">
+                                <label htmlFor="reset-value">Email address</label>
+                                <div className="input-form-group">
+                                    <input id="reset-value" type="email" autoComplete="email" maxLength={100}
+                                        value={value} onChange={(event) => setValue(event.target.value)} required />
+                                </div>
                             </div>
-                        </div>
-                        {reset && <div className="auth-form-group">
-                            <label htmlFor="reset-confirmation">Confirm new password</label>
-                            <div className="input-form-group">
-                                <input id="reset-confirmation" type="password" autoComplete="new-password"
-                                    maxLength={72} value={confirmation}
-                                    onChange={(event) => setConfirmation(event.target.value)} required />
-                            </div>
-                        </div>}
+                        )}
                         {error && <p role="alert">{error}</p>}
                         <button className="btn-primary auth-submit" type="submit" disabled={busy}>
                             {busy ? "Please wait…" : reset ? "Update password" : "Send reset link"}
