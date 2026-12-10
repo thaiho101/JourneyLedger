@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { register } from "../services/authService";
 import { Link } from "react-router-dom";
@@ -17,21 +17,27 @@ function RegisterPage() {
     const [preferredCurrency, setPreferredCurrency] = useState("USD");
     const navigate = useNavigate();
     const [showPassword, setShowPassword] = useState(false);
+    const [registerError, setRegisterError] = useState("");
 
     async function handleRegister(event) {
-        try {
-            event.preventDefault();
-
-            const data = await register(firstName, lastName, email, password, preferredCurrency);
-
-            console.log(data);
-            alert("✨ Registration successful! Welcome to Journey Ledger!")
-
-            navigate("/login");       
-        } catch (error) {
-            
+        event.preventDefault();
+        setRegisterError("");
+        if (password.length < 12 || !password.trim()) {
+            setRegisterError("Use at least 12 characters for your password.");
+            return;
+        }
+        if (new TextEncoder().encode(password).length > 72) {
+            setRegisterError("Your password is too long. Try a shorter one.");
+            return;
         }
 
+        try {
+            await register(firstName, lastName, email, password, preferredCurrency);
+            alert("✨ Registration successful! Welcome to Journey Ledger!");
+            navigate("/login");
+        } catch {
+            setRegisterError("Could not register. Please check your details and try again.");
+        }
     }
 
     const countryCurrencies = {
@@ -120,11 +126,16 @@ function RegisterPage() {
                 </div>
 
                 <div className="auth-form-group">
-                    <label >Password</label>
+                    <label htmlFor="register-password">Password</label>
                     <div className="input-form-group">
                         <div className="input-icon"><TbLockPassword /></div>
                         <input 
-                            value={password} 
+                            id="register-password"
+                            autoComplete="new-password"
+                            aria-describedby="register-password-hint"
+                            minLength={12}
+                            maxLength={72}
+                            value={password}
                             onChange={(e) => setPassword(e.target.value)} 
                             type={showPassword ? 'text' : 'password'} 
                             required
@@ -133,6 +144,7 @@ function RegisterPage() {
                             {showPassword ? <PiEyeClosedDuotone /> : <FaRegEye />}
                         </div>
                     </div>
+                    <small id="register-password-hint">Use at least 12 characters for the password.</small>
                 </div>
 
                 <div className="auth-form-group">
@@ -144,12 +156,13 @@ function RegisterPage() {
                     </select>
                 </div>
 
+                {registerError && <p className="auth-form-group full-width" role="alert">{registerError}</p>}
                 <button className="btn-primary auth-submit" type='submit'>
                     Register
                 </button>
 
             </form>
-            <div class="auth-footer">
+            <div className="auth-footer">
                 Already have an account? <Link className="custom-link" to="/login">Login</Link>
             </div>
 

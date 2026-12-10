@@ -170,6 +170,32 @@ transform: scale(1);
     cursor: pointer;
 }
 
+.reset-password-input {
+    margin-bottom: 25px;
+}
+
+.reset-password-input input {
+    display: block;
+    margin-bottom: 0;
+}
+
+.reset-password-input .input-icon {
+    display: flex;
+    transform: translateY(-50%);
+}
+
+button.password-visibility-button {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    transform: translateY(-50%);
+}
+
 .input-form-group input {
   padding-top: 15px !important;
   padding-bottom: 15px !important;

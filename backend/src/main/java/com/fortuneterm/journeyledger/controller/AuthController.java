@@ -28,6 +28,7 @@ import com.fortuneterm.journeyledger.dto.LoginRequest;
 import com.fortuneterm.journeyledger.dto.LoginResponse;
 
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.server.ResponseStatusException;
 
 
 
@@ -70,6 +71,9 @@ public class AuthController {
 
     @PostMapping("/register")
     public RegisterResponse register(@Valid @RequestBody RegisterRequest request) {
+        if (request.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at most 72 UTF-8 bytes.");
+        }
         return authService.register(request);
     }
 
