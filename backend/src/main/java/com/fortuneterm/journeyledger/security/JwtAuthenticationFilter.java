@@ -18,6 +18,10 @@ import com.fortuneterm.journeyledger.service.JwtService;
 import com.fortuneterm.journeyledger.entity.User;
 
 import java.util.List;
+import java.util.Objects;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 
 @Component
 @RequiredArgsConstructor
@@ -42,11 +46,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        String token = authHeader.substring(7);
-        String email = jwtService.extractEmail(token);
+        Claims claims;
+        String sessionVersion;
+        try {
+            claims = jwtService.parseClaims(authHeader.substring(7));
+            sessionVersion = claims.get("sessionVersion", String.class);
+        } catch (JwtException | IllegalArgumentException e) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
-        User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null) {
+        User user = claims.getSubject() == null ? null : userRepository.findByEmail(claims.getSubject()).orElse(null);
+        if (user == null || !Objects.equals(user.getSessionVersion(), sessionVersion)) {
             filterChain.doFilter(request, response);
             return;
         }

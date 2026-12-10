@@ -7,9 +7,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.fortuneterm.journeyledger.service.AuthService;
 
-import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
-// import com.fortuneterm.journeyledger.service.JwtService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import com.fortuneterm.journeyledger.service.PasswordResetService;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 import com.fortuneterm.journeyledger.dto.RegisterRequest;
 import com.fortuneterm.journeyledger.dto.RegisterResponse;
 import com.fortuneterm.journeyledger.dto.UserResponse;
@@ -28,7 +39,34 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
     private final AuthService authService;
 
-    // private final JwtService jwtService;
+    private final PasswordResetService passwordResetService;
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        if (!passwordResetService.request(request.email())) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "Password reset is temporarily unavailable."));
+        }
+        return ResponseEntity.accepted().body(Map.of("message",
+                "If an account exists for that email, we will send a password reset link."));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Password must be at most 72 UTF-8 bytes."));
+        }
+        if (!passwordResetService.reset(request.token(), request.password())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "This reset link is invalid or expired."));
+        }
+        return ResponseEntity.ok(Map.of("message", "Password updated. You can now log in."));
+    }
+
+    public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 100) String email) {}
+
+    public record ResetPasswordRequest(
+            @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String token,
+            @NotBlank @Size(min = 12, max = 72) String password) {}
 
     @PostMapping("/register")
     public RegisterResponse register(@Valid @RequestBody RegisterRequest request) {

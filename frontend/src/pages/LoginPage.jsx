@@ -27,7 +27,6 @@ function LoginPage() {
             const data = await login(email, password);
 
 
-            console.log(data);
 
             if (data.token) {
                 localStorage.setItem('authToken', data.token);
@@ -97,7 +96,7 @@ function LoginPage() {
 
                     <div className="auth-reset-password">
                         Forgot your password? {" "}
-                        <Link className="custom-link" to="/register">Reset Password</Link>
+                        <Link className="custom-link" to="/forgot-password">Reset Password</Link>
                     </div>
                 </div>
             </div>

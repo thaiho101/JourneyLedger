@@ -48,3 +48,18 @@ export async function register(firstName, lastName, email, password, preferredCu
 
     return response.json();
 }
+
+export async function submitPasswordReset(path, payload) {
+    const response = await fetch(`${API_BASE_URL}/api/auth/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    if (response.status === 400 && path === "reset-password") {
+        throw new Error("This reset link is invalid or expired. Request a new link.");
+    }
+    if (!response.ok) {
+        throw new Error("Unable to complete the request. Please try again.");
+    }
+    return response.json();
+}
