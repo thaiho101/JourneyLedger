@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FaBell } from "react-icons/fa";
+import { FiBell, FiCheck, FiDollarSign, FiEdit2, FiFileText, FiTrash2, FiUserPlus, FiX } from "react-icons/fi";
 import { API_BASE_URL } from "../config";
 import "../styles/NotificationBell.css";
 
@@ -21,21 +21,52 @@ async function request(path = "", body, signal) {
     return response.status === 204 ? null : response.json();
 }
 
-function notificationMessage(item) {
-    if (item.message) return item.message;
-    const amount = `${Number(item.amount).toFixed(2)} ${item.currency}`;
-    switch (item.kind) {
-        case "PAYMENT_CONFIRMED":
-            return `${item.actor} confirmed receiving your ${amount} payment.`;
-        case "PAYMENT_REJECTED":
-            return `${item.actor} rejected your ${amount} payment.`;
-        case "PAYMENT_CANCELLED":
-            return `${item.actor} canceled their ${amount} payment.`;
-        default:
-            return item.paymentId != null
-                ? `${item.actor} says they paid you ${amount}`
-                : `${item.actor} shared this journey with you`;
+const notificationStyles = {
+    PAYMENT: { Icon: FiDollarSign, tone: "payment" },
+    PAYMENT_CONFIRMED: { Icon: FiCheck, tone: "positive" },
+    PAYMENT_REJECTED: { Icon: FiX, tone: "removed" },
+    PAYMENT_CANCELLED: { Icon: FiX, tone: "payment" },
+    TRANSACTION_CREATED: { Icon: FiFileText, tone: "positive", phrase: " added " },
+    TRANSACTION_UPDATED: { Icon: FiEdit2, tone: "edited", phrase: " updated " },
+    TRANSACTION_DELETED: { Icon: FiTrash2, tone: "removed", phrase: " deleted " },
+    SHARE: { Icon: FiUserPlus, tone: "shared", phrase: " shared " },
+    SHARE_MEMBER_ADDED: { Icon: FiUserPlus, tone: "shared", phrase: " shared " },
+    SHARE_EDIT_GRANTED: { Icon: FiEdit2, tone: "shared", phrase: " gave you edit access to " },
+};
+
+function notificationText(item, phrase) {
+    if (item.message) {
+        // Older events contain the actor only in the stored message.
+        const prefix = item.actor && item.message.startsWith(item.actor + phrase) ? item.actor : null;
+        const splitAt = prefix?.length ?? (phrase ? item.message.indexOf(phrase) : -1);
+        return splitAt > 0
+            ? { actor: item.message.slice(0, splitAt), detail: item.message.slice(splitAt) }
+            : { detail: item.message };
     }
+    return { actor: item.actor, detail: " shared this journey with you" };
+}
+
+function notificationDetail(item, detail) {
+    if (item.paymentId != null && item.amount != null && item.currency) {
+        const amount = `${Number(item.amount).toFixed(2)} ${item.currency}`;
+        const outgoing = item.kind === "PAYMENT_CONFIRMED" || item.kind === "PAYMENT_REJECTED";
+        const amountClass = outgoing ? "expense-color" : item.kind === "PAYMENT" ? "deposit-color" : undefined;
+        const { prefix, suffix } = {
+            PAYMENT: { prefix: " says they paid you ", suffix: "" },
+            PAYMENT_CONFIRMED: { prefix: " confirmed receiving your ", suffix: " payment." },
+            PAYMENT_REJECTED: { prefix: " rejected your ", suffix: " payment." },
+            PAYMENT_CANCELLED: { prefix: " canceled their ", suffix: " payment." },
+        }[item.kind] ?? {};
+        if (prefix) return <>{prefix}<strong className={amountClass}>{amount}</strong>{suffix}</>;
+    }
+    if (!item.kind?.startsWith("TRANSACTION_")) return detail;
+
+    // Transaction messages end with the recorded amount and, for edits, the changed fields.
+    const parts = /^(.* · )([A-Z]{3} -?\d+(?:\.\d+)?)( · [^·]*)?$/s.exec(detail);
+    if (!parts) return detail;
+    const amountClass = item.transactionType === "DEPOSIT" ? "deposit-color"
+        : item.transactionType === "EXPENSE" ? "expense-color" : undefined;
+    return <>{parts[1]}<strong className={amountClass}>{parts[2]}</strong>{parts[3]}</>;
 }
 
 export default function NotificationBell({ onActions }) {
@@ -106,7 +137,7 @@ export default function NotificationBell({ onActions }) {
         dialog.current.close();
         const transactionState = item.transactionId == null ? undefined : {
             focusTransactionId: item.transactionId,
-            transactionDeleted: item.kind === "TRANSACTION_DELETED",
+            deletedTransactionMessage: item.kind === "TRANSACTION_DELETED" ? item.message ?? "" : null,
         };
         navigate(`/journeys/${item.journeyId}/transactions`, {
             state: item.paymentId == null ? transactionState : {
@@ -117,12 +148,18 @@ export default function NotificationBell({ onActions }) {
 
     function renderItem(item) {
         const payment = item.paymentId != null;
+        const { Icon = FiBell, tone = "edited", phrase } = notificationStyles[item.kind] ?? {};
+        const { actor, detail } = notificationText(item, phrase);
         return (
             <button type="button" key={item.notificationId ?? `payment-${item.paymentId}`}
                 className={`notification-item${item.read ? "" : " notification-unread"}`}
                 onClick={() => void follow(item)}>
                 <strong>{item.journeyName}</strong>
-                <span>{notificationMessage(item)}</span>
+                <span className="notification-item-copy">
+                    <Icon aria-hidden="true" className={`notification-event-icon notification-event-icon--${tone}`} />
+                    {actor && <strong className="notification-actor">{actor}</strong>}
+                    {notificationDetail(item, detail)}
+                </span>
                 {payment && <span className="notification-review">
                     {item.kind === "PAYMENT" ? "Review →" : "View payment →"}
                 </span>}
@@ -147,7 +184,6 @@ export default function NotificationBell({ onActions }) {
                     dialog.current.showModal();
                     void load(true);
                 }}>
-                {/* <FaBell aria-hidden="true" /> */}
                 <span className="notification-bell-icon" aria-hidden="true">🔔</span>
                 {newCount > 0 && <span className="notification-new-count">{newCount > 99 ? "99+" : newCount}</span>}
                 {actions.length > 0 && <span className="notification-action-count">{actions.length}</span>}

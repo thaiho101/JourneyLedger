@@ -157,7 +157,6 @@
 .past { background: rgba(156, 163, 175, .15); color: #374151; }
 .invalid { background: #fee2e2; color: #b91c1c; }
 
-.journey-route,
 .journey-dates,
 .journey-total-days,
 .journey-share,
@@ -169,12 +168,18 @@
     font-size: 14px;
 }
 
-.journey-route { margin: 10px 0; }
 .journey-dates { margin: 6px 0 5px; }
-.journey-date-and-share { margin-top: 6px; }
-.journey-total-days { margin: 6px 0 5px; }
+.journey-date-and-share {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 12px 0 5px;
+}
 .journey-total-days svg { color: #a9a9a9; font-size: 18px; }
-.journey-share { color: #006aff; }
+.journey-share {
+    margin-inline-start: auto;
+    color: #006aff;
+    text-align: end;
+}
 .journey-share:hover { text-decoration: underline; }
 
 .shared-journey-info {
@@ -361,7 +366,7 @@
     .journey-balance-status { flex: 1; }
     .journey-balance-link { font-size: 0; }
     .journey-balance-link svg { font-size: 12px; }
-    .journey-date-and-share, .shared-journey-info {
+    .shared-journey-info {
         align-items: flex-start;
         flex-direction: column;
     }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import AppLayout from "../components/AppLayout";
 
 import {
     getJourneyShares,
+    getShareSuggestions,
     shareJourney,
     updateJourneyPermission,
     removeJourneyShare
@@ -15,9 +16,10 @@ import "../styles/Common.css";
 
 function ShareJourneyPage() {
     const { journeyId } = useParams();
-    const navigate = useNavigate();
 
     const [email, setEmail] = useState("");
+    const [suggestions, setSuggestions] = useState([]);
+    const [showSuggestions, setShowSuggestions] = useState(false);
     const [permission, setPermission] = useState("READ");
     const [shares, setShares] = useState([]);
 
@@ -46,6 +48,22 @@ function ShareJourneyPage() {
         loadShares();
     }, [journeyId]);
 
+    useEffect(() => {
+        if (!showSuggestions) return;
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => {
+            getShareSuggestions(journeyId, email.trim(), controller.signal)
+                .then(setSuggestions)
+                .catch((error) => {
+                    if (error.name !== "AbortError") setSuggestions([]);
+                });
+        }, 200);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [email, journeyId, showSuggestions]);
+
     async function handleShareJourney(event) {
         event.preventDefault();
 
@@ -73,6 +91,8 @@ function ShareJourneyPage() {
             ]);
 
             setEmail("");
+            setShowSuggestions(false);
+            setSuggestions([]);
             setPermission("READ");
             setSuccessMessage("Journey shared successfully.");
         } catch (error) {
@@ -138,16 +158,8 @@ function ShareJourneyPage() {
     }
 
     return (
-        <AppLayout title="Share Journey">
+        <AppLayout title={<span className="share-page-title">Share Journey</span>} showBackButton>
             <div className="share-page-container">
-                <button
-                    type="button"
-                    className="share-back-button"
-                    onClick={() => navigate("/journeys")}
-                >
-                    ← Back to journeys
-                </button>
-
                 <section className="share-form-card">
                     <div className="share-form-header">
                         <h2>Share this journey</h2>
@@ -162,7 +174,13 @@ function ShareJourneyPage() {
                         className="share-form"
                         onSubmit={handleShareJourney}
                     >
-                        <div className="share-form-group">
+                        <div className="share-form-group share-email-group"
+                            onBlur={(event) => {
+                                if (!event.currentTarget.contains(event.relatedTarget)) setShowSuggestions(false);
+                            }}
+                            onKeyDown={(event) => {
+                                if (event.key === "Escape") setShowSuggestions(false);
+                            }}>
                             <label htmlFor="shared-user-email">
                                 Email address
                             </label>
@@ -171,13 +189,32 @@ function ShareJourneyPage() {
                                 id="shared-user-email"
                                 type="email"
                                 value={email}
-                                onChange={(event) =>
-                                    setEmail(event.target.value)
-                                }
+                                onFocus={() => setShowSuggestions(true)}
+                                onChange={(event) => {
+                                    setEmail(event.target.value);
+                                    setSuggestions([]);
+                                    setShowSuggestions(true);
+                                }}
                                 placeholder="friend@example.com"
                                 autoComplete="email"
                                 required
                             />
+                            {showSuggestions && suggestions.length > 0 && (
+                                <ul className="share-email-suggestions" aria-label="Previously invited people">
+                                    {suggestions.map((person) => (
+                                        <li key={person.id}>
+                                            <button type="button" onClick={() => {
+                                                setEmail(person.email);
+                                                setSuggestions([]);
+                                                setShowSuggestions(false);
+                                            }}>
+                                                <strong>{[person.firstName, person.lastName].filter(Boolean).join(" ")}</strong>
+                                                <span>{person.email}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
 
                         <div className="share-form-group">

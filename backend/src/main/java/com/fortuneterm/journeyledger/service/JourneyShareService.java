@@ -75,12 +75,19 @@ public class JourneyShareService {
         journeyShare.setPermission(req.getPermission());
 
         JourneyShare savedShare = journeyShareRepository.save(journeyShare);
-        AppNotification notification = new AppNotification();
-        notification.setKind("SHARE");
-        notification.setSourceId(savedShare.getId());
-        notification.setJourneyId(journeyId);
-        notification.setRecipientId(sharedUser.getId());
-        notificationRepository.save(notification);
+        String actor = displayName(owner);
+        String invite = actor + " shared " + journey.getJourneyName() + " with you. "
+                + (req.getPermission() == JourneyPermission.EDIT
+                    ? "You can view and edit it." : "You have view-only access.");
+        saveNotification("SHARE", journeyId, sharedUser.getId(), savedShare.getId(), owner.getId(), invite);
+
+        for (JourneyShare member : journeyShareRepository.findByJourney(journey)) {
+            Long recipientId = member.getUser().getId();
+            if (!recipientId.equals(sharedUser.getId()) && !recipientId.equals(owner.getId())) {
+                saveNotification("SHARE_MEMBER_ADDED", journeyId, recipientId, null, owner.getId(),
+                        actor + " shared " + journey.getJourneyName() + " with " + displayName(sharedUser) + ".");
+            }
+        }
 
         return new ShareJourneyResponse(sharedUser.getId(), sharedUser.getEmail(), journeyShare.getPermission());
     }
@@ -103,6 +110,7 @@ public class JourneyShareService {
         return shares.stream().map(share -> new ShareJourneyResponse(share.getUser().getId(), share.getUser().getEmail(), share.getPermission())).toList();
     }
 
+    @Transactional
     public ShareJourneyResponse updatePermission(Long journeyId, Long userId, UpdateJourneyPermissionRequest req, Authentication authentication) {
         String ownerEmail = authentication.getName();
 
@@ -119,17 +127,56 @@ public class JourneyShareService {
         User sharedUser = userRepository.findById(userId)
                     .orElseThrow(() -> new UserNotFoundException("Shared user not found"));
 
-        JourneyShare journeyShare = journeyShareRepository.findByJourneyAndUser(journey, sharedUser)
+        JourneyShare journeyShare = journeyShareRepository.findLockedByJourneyAndUser(journey, sharedUser)
                     .orElseThrow(() -> new InvalidCredentialsException("This journey is not shared with this user"));
 
         if (req.getPermission() == JourneyPermission.OWNER) {
             throw new InvalidCredentialsException("OWNER permission cannot be assigned");
         }
 
+        boolean gainedEdit = journeyShare.getPermission() == JourneyPermission.READ
+                && req.getPermission() == JourneyPermission.EDIT;
         journeyShare.setPermission(req.getPermission());
         JourneyShare updatedShare = journeyShareRepository.save(journeyShare);
 
+        if (gainedEdit) {
+            saveNotification("SHARE_EDIT_GRANTED", journeyId, userId, null, owner.getId(),
+                    displayName(owner) + " gave you edit access to " + journey.getJourneyName() + ".");
+        }
         return new ShareJourneyResponse(sharedUser.getId(), sharedUser.getEmail(), updatedShare.getPermission());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AppNotificationRepository.ShareContact> getShareSuggestions(
+            Long journeyId, String query, Authentication authentication) {
+        User owner = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        Journey journey = journeyRepository.findById(journeyId)
+                .orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
+        if (!owner.getId().equals(journey.getUser().getId())) {
+            throw new InvalidCredentialsException("Only the journey owner can view share suggestions");
+        }
+        String term = query.strip().toLowerCase(java.util.Locale.ROOT);
+        return term.length() > 254 ? List.of()
+                : notificationRepository.findShareSuggestions(owner.getId(), journeyId, term,
+                        org.springframework.data.domain.PageRequest.of(0, 8));
+    }
+
+    private void saveNotification(String kind, Long journeyId, Long recipientId, Long sourceId, Long actorId, String message) {
+        AppNotification notification = new AppNotification();
+        notification.setKind(kind);
+        notification.setSourceId(sourceId);
+        notification.setActorId(actorId);
+        notification.setJourneyId(journeyId);
+        notification.setRecipientId(recipientId);
+        notification.setMessage(message);
+        notificationRepository.save(notification);
+    }
+
+    private String displayName(User user) {
+        String name = ((user.getFirstName() == null ? "" : user.getFirstName()) + " "
+                + (user.getLastName() == null ? "" : user.getLastName())).trim();
+        return name.isEmpty() ? user.getEmail() : name;
     }
 
     public void removeShare(Long journeyId, Long userId, Authentication authentication) {

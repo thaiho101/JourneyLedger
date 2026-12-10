@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS app_notifications (
     journey_id BIGINT NOT NULL,
     source_id BIGINT NULL,
     transaction_id BIGINT NULL,
+    transaction_type VARCHAR(255) NULL,
     message VARCHAR(1024) NULL,
     kind VARCHAR(255) NOT NULL,
     seen BOOLEAN NOT NULL DEFAULT FALSE,
@@ -16,4 +17,5 @@ CREATE TABLE IF NOT EXISTS app_notifications (
 ALTER TABLE app_notifications
     MODIFY COLUMN source_id BIGINT NULL,
     ADD COLUMN IF NOT EXISTS transaction_id BIGINT NULL,
-    ADD COLUMN IF NOT EXISTS message VARCHAR(1024) NULL;
+    ADD COLUMN IF NOT EXISTS message VARCHAR(1024) NULL,
+    ADD COLUMN IF NOT EXISTS transaction_type VARCHAR(255) NULL;

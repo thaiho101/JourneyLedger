@@ -104,3 +104,12 @@ export async function getJourneyParticipants(journeyId) {
 
     return response.json();
 }
+export async function getShareSuggestions(journeyId, query, signal) {
+    const params = new URLSearchParams({ query });
+    const response = await fetch(
+        `${API_BASE_URL}/api/journeys/${encodeURIComponent(journeyId)}/shares/suggestions?${params}`,
+        { headers: getAuthHeaders(), signal }
+    );
+    if (!response.ok) throw new Error("Could not load share suggestions.");
+    return response.json();
+}

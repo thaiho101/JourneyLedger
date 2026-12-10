@@ -59,7 +59,10 @@
     border: 1px solid #dae5ee;
     border-radius: 10px;
 }
-.notification-item.notification-unread { background: #eaf4ff; }
+.notification-item.notification-unread {
+    background: #f3f8ff;
+    border-color: #d7e6f5;
+}
 .notification-review { color: #78350f; font-weight: 700; }
 @media (max-width: 768px) {
     .notification-panel {
@@ -76,3 +79,35 @@
     font-size: 1.25rem;
     line-height: 1;
 }
+.notification-item:hover,
+.notification-item.notification-unread:hover {
+    border-color: #90b5d3;
+}
+
+.notification-item:focus-visible {
+    outline: 2px solid #2d6fa5;
+    outline-offset: 2px;
+}
+
+.notification-item-copy {
+    display: block;
+}
+
+.notification-actor {
+    color: #762658;
+    font-weight: 700;
+}
+
+.notification-event-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.35em;
+    vertical-align: -0.125em;
+    color: #245989;
+}
+
+.notification-event-icon--positive { color: #146446; }
+.notification-event-icon--removed { color: #972b38; }
+.notification-event-icon--payment { color: #854609; }
+.notification-event-icon--shared { color: #67409a; }

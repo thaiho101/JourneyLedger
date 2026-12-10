@@ -10,7 +10,7 @@
     display: flex;
     align-items: center;
     min-width: 0;
-    gap: 14px;
+    gap: 12px;
 }
 
 .journey-header-title .journey-name {
@@ -22,18 +22,29 @@
 .journey-header-title .journey-duration {
     display: inline-flex;
     align-items: center;
-    flex-shrink: 0;
+    min-width: 0;
     gap: 7px;
     color: #475569;
     font-size: 15px;
     font-weight: 600;
     text-shadow: none;
-    white-space: nowrap;
 }
 
 .journey-header-title .journey-calendar-icon {
     color: #64748b;
     font-size: 16px;
+}
+
+.journey-header-title .journey-route {
+    margin: 0;
+    min-width: 0;
+    color: #475569;
+    font-weight: 600;
+    text-shadow: none;
+}
+
+.topbar:has(.journey-header-title) .topbar-title {
+    margin-top: 0;
 }
 
 /* Settlement workflow */
@@ -604,6 +615,7 @@
 
 .summary-item {
     flex: 1;
+    min-width: 0;
     background: #ffffff;
     border-radius: 10px;
     padding: 16px;
@@ -623,19 +635,10 @@
 }
 
 .summary-value {
+    overflow-wrap: anywhere;
     font-size: 24px;
     font-weight: bold;
     margin-top: 8px;
-}
-
-.totalDeposit,
-.deposit-color {
-    color: green;
-}
-
-.totalExpense,
-.expense-color {
-    color: rgb(253, 121, 73);
 }
 
 .text-muted {
@@ -1792,8 +1795,50 @@ tbody tr:nth-child(even) {
         display: none;
     }
 
-    .journey-header-title {
-        gap: 0;
+    .topbar:has(.journey-header-title) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .topbar .journey-header-title {
+        display: grid;
+        gap: 4px;
+    }
+
+    .topbar:has(.journey-header-title) .topbar-heading {
+        grid-column: 1 / -1;
+    }
+
+    .topbar:has(.journey-header-title) .topbar-title {
+        flex: 1;
+    }
+
+    .journey-header-title .journey-name {
+        margin-inline-end: 106px;
+    }
+
+    .journey-header-title .journey-route {
+        font-size: 13px;
+    }
+
+    .topbar:has(.journey-header-title) .mobile-header-actions {
+        grid-column: 2;
+    }
+
+    @media (min-width: 390px) {
+        .topbar:has(.journey-header-title) .journey-route {
+            margin-inline-end: 116px;
+        }
+
+        .topbar:has(.journey-header-title) .mobile-header-actions {
+            grid-row: 1;
+            align-self: end;
+        }
+
+        .topbar:has(.journey-header-title) .topbar-heading {
+            grid-row: 1;
+            min-height: 62px;
+        }
     }
 
     .journey-header-title .journey-duration {
@@ -2047,6 +2092,125 @@ tbody tr:nth-child(even) {
     }
 
     .add-transaction-button {
+        width: 100%;
+    }
+}
+.transaction-table tr.transaction-row-highlight > td {
+    background-color: #d7efff;
+}
+
+.transaction-history-inline-icon {
+    width: .9em;
+    height: .9em;
+    vertical-align: -.06em;
+    margin-inline-end: .45em;
+}
+
+.transaction-history-scope {
+    margin: 4px 0 14px;
+    color: #425568;
+}
+
+.transaction-history-list {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.transaction-history-entry {
+    padding: 14px;
+    border: 1px solid #dbe5ee;
+    border-radius: 12px;
+    background: #f7faff;
+}
+
+.transaction-history-entry--added { background: #f7fcfa; }
+.transaction-history-entry--deleted { background: #fff8f8; }
+
+.transaction-history-event {
+    margin: 0;
+}
+
+.transaction-history-event svg {
+    vertical-align: -.1em;
+    margin-inline-end: 4px;
+    color: #245989;
+}
+
+.transaction-history-entry--added .transaction-history-event svg { color: #146446; }
+.transaction-history-entry--deleted .transaction-history-event svg { color: #972b38; }
+
+.transaction-history-actor {
+    color: #762658;
+}
+
+.transaction-history-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 5px;
+    color: #526477;
+    font-size: .875rem;
+}
+
+.transaction-history-entry .transaction-history-changes {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.transaction-history-entry .transaction-history-changes dd {
+    display: grid;
+    grid-template-columns: 3.7rem minmax(0, 1fr);
+    gap: 6px;
+    margin: 4px 0 0;
+}
+
+.transaction-history-changes dd > span,
+.transaction-history-before {
+    color: #526477;
+}
+
+.journey-transaction-history-dialog {
+    width: min(640px, calc(100% - 32px));
+}
+
+@media (min-width: 900px) {
+    .transaction-history-dialog {
+        width: min(680px, calc(100% - 64px));
+    }
+
+    .journey-transaction-history-dialog {
+        width: min(860px, calc(100% - 64px));
+    }
+}
+
+.transaction-toolbar-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.transaction-toolbar-actions > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.transaction-history-button {
+    border: 1px solid #cbddeb;
+    background: #f3f9ff;
+    color: #17476b;
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .transaction-toolbar-actions > button {
         width: 100%;
     }
 }

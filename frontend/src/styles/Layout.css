@@ -161,7 +161,7 @@
 }
 
 .header-back-btn {
-    display: inline-flex;
+    display: none;
     align-items: center;
     justify-content: center;
     width: 44px;
@@ -244,8 +244,15 @@
     padding: 24px;
 }
 
-.mobile-logout-icon {
-    display: none;
+.topbar .header-logout {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.header-logout-icon {
+    flex-shrink: 0;
+    font-size: 1em;
 }
 
 @media (max-width: 768px) {
@@ -323,7 +330,7 @@
     .app-layout { position: relative; }
     .app-layout .sidebar { padding-top: 64px; box-sizing: border-box; }
     .desktop-header-actions, .header-logout span { display: none; }
-    .mobile-logout-icon { display: block; }
+    .header-logout-icon { font-size: 24px; }
 
     .content-area {
         padding: 1px;
@@ -373,6 +380,7 @@
     }
 
     .topbar .header-back-btn {
+        display: inline-flex;
         position: absolute;
         top: 12px;
         left: 16px;

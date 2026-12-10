@@ -4,14 +4,11 @@
     padding: 24px 0 40px;
 }
 
-.share-back-button {
-    border: none;
-    background: transparent;
-    color: #1677d2;
-    font-size: 15px;
-    cursor: pointer;
-    margin-bottom: 16px;
-    padding: 4px 0;
+@media (max-width: 768px) {
+    .share-page-title {
+        display: block;
+        margin-inline-end: 104px;
+    }
 }
 
 .share-form-card,
@@ -246,4 +243,33 @@
         flex: 1;
         min-width: 0;
     }
+}
+.share-email-group {
+    position: relative;
+}
+
+.share-email-suggestions {
+    position: absolute;
+    z-index: 2;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: 4px 0 0;
+    padding: 4px;
+    list-style: none;
+    max-height: 240px;
+    overflow: auto;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 8px 20px #0f172a26;
+}
+
+.share-email-suggestions button {
+    display: grid;
+    width: 100%;
+    margin: 0;
+    text-align: left;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
 }
