@@ -7,6 +7,7 @@ import {
 } from "../services/journeyService";
 import { getSharedJourneys } from "../services/journeyShareService";
 import AppLayout from "../components/AppLayout";
+import JourneyRoute from "../components/JourneyRoute";
 
 import "../styles/JourneyPage.css";
 import "../styles/Common.css";
@@ -24,10 +25,9 @@ import {
     FaTrash,
     FaUsers,
 } from "react-icons/fa";
-import { GiAirplaneDeparture } from "react-icons/gi";
 import { CiCalendarDate } from "react-icons/ci";
 import { FaCartFlatbedSuitcase, FaEllipsisVertical, FaUserGroup } from "react-icons/fa6";
-import { FaEarthAmericas, FaPen, FaShareNodes, FaXmark } from "react-icons/fa6";
+import { FaPen, FaShareNodes, FaXmark } from "react-icons/fa6";
 
 function parseLocalDate(dateString) {
     const [year, month, day] = dateString.split("-").map(Number);
@@ -318,10 +318,7 @@ function JourneyPage() {
                         </div>
                     </div>
 
-                    <div className="journey-route">
-                        {!shared && <FaEarthAmericas />}
-                        {journey.originCountry} <GiAirplaneDeparture /> {journey.destinationCountry}
-                    </div>
+                    <JourneyRoute origin={journey.originCountry} destination={journey.destinationCountry} />
                     <div className="journey-dates">
                         <CiCalendarDate style={{ fontSize: "20px" }} />
                         {formatJourneyDate(journey.fromDate)} - {formatJourneyDate(journey.toDate)}

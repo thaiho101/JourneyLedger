@@ -154,3 +154,35 @@ button:hover {
   top: 0;
   gap: 5px;
 }
+
+.totalDeposit,
+.deposit-color {
+    color: green;
+}
+
+.totalExpense,
+.expense-color {
+    color: rgb(253, 121, 73);
+}
+
+.journey-route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: #777;
+    font-size: 14px;
+    margin: 10px 0;
+}
+
+.journey-route-country {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+}
+
+.journey-route-flag {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    font-size: 1.1em;
+    line-height: 1;
+}

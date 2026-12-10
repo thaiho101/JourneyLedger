@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fortuneterm.journeyledger.dto.CategorySummaryResponse;
@@ -45,6 +46,18 @@ public class TransactionController {
     @GetMapping("/{transactionId}")
     public TransactionResponse getTransactionById(@PathVariable Long journeyId, @PathVariable Long transactionId, Authentication authentication) {
         return transactionService.getTransactionById(journeyId, transactionId, authentication);
+    }
+
+    @GetMapping("/history")
+    public TransactionService.HistoryPage getJourneyHistory(@PathVariable Long journeyId,
+            @RequestParam(required = false) Long before, Authentication authentication) {
+        return transactionService.getJourneyHistory(journeyId, before, authentication);
+    }
+
+    @GetMapping("/{transactionId}/history")
+    public TransactionService.History getHistory(@PathVariable Long journeyId, @PathVariable Long transactionId,
+                                               Authentication authentication) {
+        return transactionService.getHistory(journeyId, transactionId, authentication);
     }
 
     @PutMapping("/{transactionId}")

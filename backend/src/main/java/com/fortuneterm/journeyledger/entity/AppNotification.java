@@ -1,5 +1,6 @@
 package com.fortuneterm.journeyledger.entity;
 import jakarta.persistence.*;
+import com.fortuneterm.journeyledger.enums.TransactionType;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,10 +17,13 @@ public class AppNotification {
     private Long recipientId;
     @Column(nullable = false)
     private Long journeyId;
+    private Long actorId;
     @Column(name = "source_id")
     private Long sourceId;
     @Column(name = "transaction_id")
     private Long transactionId;
+    @Enumerated(EnumType.STRING)
+    private TransactionType transactionType;
     @Column(length = 1024)
     private String message;
     @Column(nullable = false)

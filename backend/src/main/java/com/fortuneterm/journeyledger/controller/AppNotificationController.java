@@ -28,7 +28,7 @@ public class AppNotificationController {
     public record Item(Long notificationId, Long journeyId, String journeyName,
                        String actor, Long paymentId, BigDecimal amount,
                        Currency currency, boolean read, String kind,
-                       Long transactionId, String message) {}
+                       Long transactionId, String message, TransactionType transactionType) {}
     public record Inbox(int newCount, List<Item> actions, List<Item> updates) {}
 
     @GetMapping
@@ -62,7 +62,7 @@ public class AppNotificationController {
             } else if ("SHARE".equals(event.getKind())
                     && event.getSourceId().equals(shareIds.get(journey.getId()))) {
                 updates.add(new Item(event.getId(), journey.getId(), journey.getJourneyName(),
-                        name(journey.getUser()), null, null, null, event.isOpened(), event.getKind(), null, null));
+                        name(journey.getUser()), null, null, null, event.isOpened(), event.getKind(), null, event.getMessage(), null));
                 if (!event.isSeen()) newCount++;
             } else if (event.getKind().startsWith("PAYMENT_")) {
                 JourneySettlement payment = outcomes.get(event.getSourceId());
@@ -71,12 +71,12 @@ public class AppNotificationController {
                         ? payment.getFromUser() : payment.getToUser();
                 updates.add(new Item(event.getId(), journey.getId(), journey.getJourneyName(),
                         name(actor), payment.getId(), payment.getAmount(), payment.getCurrency(),
-                        event.isOpened(), event.getKind(), null, null));
+                        event.isOpened(), event.getKind(), null, null, null));
                 if (!event.isSeen()) newCount++;
-            } else if (event.getKind().startsWith("TRANSACTION_")) {
+            } else if (event.getKind().startsWith("TRANSACTION_") || event.getKind().startsWith("SHARE_")) {
                 updates.add(new Item(event.getId(), journey.getId(), journey.getJourneyName(),
                         null, null, null, null, event.isOpened(), event.getKind(),
-                        event.getTransactionId(), event.getMessage()));
+                        event.getTransactionId(), event.getMessage(), event.getTransactionType()));
                 if (!event.isSeen()) newCount++;
             }
         }
@@ -87,7 +87,7 @@ public class AppNotificationController {
             AppNotification event = paymentEvents.get(payment.getId());
             actions.add(new Item(event == null ? null : event.getId(), journey.getId(), journey.getJourneyName(),
                     name(payment.getFromUser()), payment.getId(), payment.getAmount(), payment.getCurrency(),
-                    event == null || event.isOpened(), "PAYMENT", null, null));
+                    event == null || event.isOpened(), "PAYMENT", null, null, null));
             if (event != null && !event.isSeen()) newCount++;
         }
         return new Inbox(newCount, actions, updates);

@@ -1,5 +1,6 @@
+import { FiPlus } from "react-icons/fi";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createTransaction, deleteTransaction, getCategorySummary, getTransactions, updateTransaction } from "../services/transactionService";
 import { getJourneyById } from "../services/journeyService";
@@ -9,9 +10,13 @@ import { getCurrentUser } from "../services/settlementService";
 import "../styles/TransactionPage.css";
 import "../styles/Common.css";
 import AppLayout from "../components/AppLayout";
+import JourneyRoute from "../components/JourneyRoute";
+import TransactionHistoryDialog from "../components/TransactionHistoryDialog";
 import TripBalanceModal from "../components/TripBalanceModal";
 
 import {
+    FaHistory,
+    FaBalanceScale,
     FaCar,
     FaHotel,
     FaUtensils,
@@ -27,6 +32,42 @@ import {
     FaGift,
     FaRegStickyNote
 } from "react-icons/fa";
+
+function SummaryAmount({ amount, currency, tone }) {
+    const valueRef = useRef(null);
+    const amountRef = useRef(null);
+    const text = amount.toLocaleString("en-US", { minimumFractionDigits: 2 });
+
+    useLayoutEffect(() => {
+        const value = valueRef.current;
+        function fit() {
+            if (!value.clientWidth) return;
+
+            value.style.removeProperty("font-size");
+            value.style.whiteSpace = "nowrap";
+            const baseSize = Number.parseFloat(getComputedStyle(value).fontSize);
+            const amountWidth = amountRef.current.getBoundingClientRect().width;
+            const fullWidth = value.firstElementChild.getBoundingClientRect().width;
+            value.style.removeProperty("white-space");
+
+            const fullSize = Math.floor(baseSize * value.clientWidth / fullWidth);
+            const amountSize = Math.floor(baseSize * value.clientWidth / amountWidth);
+            const fittedSize = Math.min(baseSize, Math.max(12, fullSize >= 16 ? fullSize : amountSize));
+            value.style.fontSize = `${fittedSize}px`;
+        }
+
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(value);
+        return () => observer.disconnect();
+    }, [text, currency]);
+
+    return (
+        <div className={`summary-value${tone ? ` ${tone}` : ""}`} ref={valueRef}>
+            <span><span ref={amountRef}>{text}</span>{currency && <> {currency}</>}</span>
+        </div>
+    );
+}
 
 const splitMethods = {
     EQUAL: "Split equally",
@@ -108,16 +149,20 @@ function TransactionPage() {
     const [transactionAccess, setTransactionAccess] = useState(null);
     const [actionMenu, setActionMenu] = useState(null);
     const [transactionDetails, setTransactionDetails] = useState(null);
+    const [transactionLoadError, setTransactionLoadError] = useState("");
+    const [historyTarget, setHistoryTarget] = useState(null);
+    const [dismissedHistoryKey, setDismissedHistoryKey] = useState(null);
     const actionMenuRef = useRef(null);
     const detailsDialogRef = useRef(null);
     const detailsTriggerRef = useRef(null);
     const canEditTransactions = transactionAccess?.journeyId === journeyId
         && ["OWNER", "EDIT"].includes(transactionAccess.permission);
     const focusTransactionId = location.state?.focusTransactionId;
-    const transactionDeleted = location.state?.transactionDeleted;
+    const deletedTransactionMessage = location.state?.deletedTransactionMessage;
     const transactionFocusKey = focusTransactionId == null ? null : location.key;
     const [loadedTransactionFocusKey, setLoadedTransactionFocusKey] = useState(null);
     const [journeyName, setJourneyName] = useState("");
+    const [journeyRoute, setJourneyRoute] = useState(null);
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
     
@@ -190,13 +235,24 @@ function TransactionPage() {
             try {
 
                 const journey = await getJourneyById(journeyId);
+                if (cancelled) return;
                 setJourneyName(journey.journeyName);
+                setJourneyRoute({ journeyId, origin: journey.originCountry, destination: journey.destinationCountry });
                 setFromDate(journey.fromDate);
                 setToDate(journey.toDate);
                 setCurrency(journey.defaultCurrency);
 
-                const transactionData = await getTransactions(journeyId);
+                const transactionData = await getTransactions(journeyId).catch((error) => {
+                    if (!cancelled) setTransactionLoadError(error.message);
+                    return null;
+                });
                 if (cancelled) return;
+                if (!transactionData) {
+                    setTransactions([]);
+                    setLoadedTransactionFocusKey(null);
+                    return;
+                }
+                setTransactionLoadError("");
                 transactionData.sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate));
 
                 setTransactions(transactionData);
@@ -297,13 +353,19 @@ function TransactionPage() {
     }
 
     useEffect(() => {
-        if (!transactionFocusKey || loadedTransactionFocusKey !== transactionFocusKey || transactionDeleted) return;
+        if (!transactionFocusKey || loadedTransactionFocusKey !== transactionFocusKey) return;
         const row = document.getElementById(`transaction-${focusTransactionId}`);
-        if (row) {
-            row.scrollIntoView({ block: "center", inline: "nearest" });
-            row.focus({ preventScroll: true });
-        }
-    }, [focusTransactionId, loadedTransactionFocusKey, transactionDeleted, transactionFocusKey]);
+        if (!row) return;
+
+        row.scrollIntoView({ block: "center", inline: "nearest" });
+        row.focus({ preventScroll: true });
+        row.classList.add("transaction-row-highlight");
+        const timer = window.setTimeout(() => row.classList.remove("transaction-row-highlight"), 2500);
+        return () => {
+            window.clearTimeout(timer);
+            row.classList.remove("transaction-row-highlight");
+        };
+    }, [focusTransactionId, loadedTransactionFocusKey, transactionFocusKey]);
 
     useEffect(() => {
         if (editingTransactionId === null && !isAddModalOpen && !isBalanceModalOpen) {
@@ -883,6 +945,9 @@ function TransactionPage() {
         title={
             <span className="journey-header-title">
                 <span className="journey-name">{journeyName}</span>
+                {journeyRoute?.journeyId === journeyId && (
+                    <JourneyRoute origin={journeyRoute.origin} destination={journeyRoute.destination} />
+                )}
                 <span className="journey-duration">
                     <FaCalendarAlt className="journey-calendar-icon" />
                     {DisplayDate(fromDate)} - {DisplayDate(toDate)}
@@ -895,6 +960,7 @@ function TransactionPage() {
                 className="balance-trigger-button"
                 onClick={openBalanceModal}
             >
+                <FaBalanceScale aria-hidden="true" />
                 <span>Trip Balance</span>
                 {tripActionCount > 0 && (
                     <span className="balance-trigger-badge">{tripActionCount}</span>
@@ -909,27 +975,17 @@ function TransactionPage() {
                 <div className="summary-content">
                     <div className="summary-item">
                         <div className="summary-label">Journey Budget</div>
-                        <div className="summary-value totalDeposit">
-                            {totalDeposit.toLocaleString("en-US", { minimumFractionDigits: 2})} {currency}
-                        </div>
+                        <SummaryAmount amount={totalDeposit} currency={currency} tone="totalDeposit" />
                     </div>
 
                     <div className="summary-item">
                         <div className="summary-label">Total Expenses</div>
-                        <div className="summary-value totalExpense">
-                            {totalExpense.toLocaleString("en-US", {
-                                minimumFractionDigits: 2
-                            })} {currency}
-                        </div>
+                        <SummaryAmount amount={totalExpense} currency={currency} tone="totalExpense" />
                     </div>
                     
                     <div className="summary-item summary-item-balance">
                         <div className="summary-label">Remaining Balance</div>
-                        <div className="summary-value">
-                            {balance.toLocaleString("en-US", {
-                                minimumFractionDigits: 2
-                            })} {currency}
-                        </div>
+                        <SummaryAmount amount={balance} currency={currency} />
                     </div>
                 </div>
                 
@@ -970,13 +1026,20 @@ function TransactionPage() {
                     <p>Add and manage expenses or journey budgets.</p>
                 </div>
 
-                <button
-                    type="button"
-                    className="btn-primary add-transaction-button"
-                    onClick={openAddTransactionModal}
-                >
-                    + Add Transaction
-                </button>
+                <div className="transaction-toolbar-actions">
+                    <button type="button" className="transaction-history-button" onClick={() => setHistoryTarget({})}>
+                        <FaHistory aria-hidden="true" />
+                        Transaction history
+                    </button>
+                    <button
+                        type="button"
+                        className="btn-primary add-transaction-button"
+                        onClick={openAddTransactionModal}
+                    >
+                        <FiPlus aria-hidden="true" />
+                        Add Transaction
+                    </button>
+                </div>
             </div>
 
             <TripBalanceModal
@@ -1279,9 +1342,14 @@ function TransactionPage() {
                 </div>
             )}
 
+            {transactionLoadError && <p role="alert">{transactionLoadError}</p>}
             {transactionFocusKey && loadedTransactionFocusKey === transactionFocusKey
-                && (transactionDeleted || !transactions.some((item) => String(item.id) === String(focusTransactionId)))
-                && <p role="status">This transaction was deleted.</p>}
+                && dismissedHistoryKey !== transactionFocusKey
+                && !transactions.some((item) => String(item.id) === String(focusTransactionId))
+                && <TransactionHistoryDialog key={transactionFocusKey} journeyId={journeyId}
+                    target={{ id: focusTransactionId, missing: true, deleted: deletedTransactionMessage != null,
+                        message: deletedTransactionMessage }}
+                    formatDate={formatDate} onClose={() => setDismissedHistoryKey(transactionFocusKey)} />}
             <div className="table-card">
                 <table className="transaction-table">
                     <thead>
@@ -1446,8 +1514,16 @@ function TransactionPage() {
                             )}
                         </section>
                     )}
+                    <button type="button" onClick={() => setHistoryTarget({ id: transactionDetails.id })}>
+                        <FaHistory className="transaction-history-inline-icon" aria-hidden="true" />
+                        View history
+                    </button>
                 </dialog>, document.body
             )}
+
+            {historyTarget && <TransactionHistoryDialog key={`${journeyId}:${historyTarget.id ?? "all"}`}
+                journeyId={journeyId} target={historyTarget}
+                formatDate={formatDate} onClose={() => setHistoryTarget(null)} />}
 
             {editingTransactionId !== null && (
                 <div

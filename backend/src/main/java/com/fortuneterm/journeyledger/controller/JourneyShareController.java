@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import com.fortuneterm.journeyledger.repository.AppNotificationRepository.ShareContact;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fortuneterm.journeyledger.dto.ShareJourneyRequest;
@@ -42,6 +44,12 @@ public class JourneyShareController {
         @PathVariable Long journeyId, Authentication authentication
     ) {
         return journeyShareService.getJourneyShares(journeyId, authentication);
+    }
+
+    @GetMapping("/suggestions")
+    public List<ShareContact> getShareSuggestions(@PathVariable Long journeyId,
+            @RequestParam(defaultValue = "") String query, Authentication authentication) {
+        return journeyShareService.getShareSuggestions(journeyId, query, authentication);
     }
 
     @PutMapping("/{userId}")
