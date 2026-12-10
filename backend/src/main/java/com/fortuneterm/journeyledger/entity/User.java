@@ -39,6 +39,17 @@ public class User {
     @Column(nullable = false, length = 255)
     private String password;
 
+    @JsonIgnore
+    @Column(unique = true, length = 64)
+    private String passwordResetHash;
+
+    @JsonIgnore
+    private LocalDateTime passwordResetExpiresAt;
+
+    @JsonIgnore
+    @Column(length = 36)
+    private String sessionVersion;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "preferredCurrency", nullable = false)
     private Currency preferredCurrency;

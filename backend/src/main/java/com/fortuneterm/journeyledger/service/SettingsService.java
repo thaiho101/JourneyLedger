@@ -2,6 +2,7 @@ package com.fortuneterm.journeyledger.service;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.fortuneterm.journeyledger.dto.ChangePasswordRequest;
@@ -20,9 +21,10 @@ public class SettingsService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Transactional
     public void changePassword(ChangePasswordRequest req, Authentication authentication) {
         String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
+        User user = userRepository.findLockedByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
 
         if (!passwordEncoder.matches(req.getCurrentPassword(), user.getPassword())) {
             throw new InvalidCredentialsException("Current Password id incorrect");
@@ -30,6 +32,7 @@ public class SettingsService {
 
         user.setPassword(passwordEncoder.encode(req.getNewPassword()));
 
-        userRepository.save(user);
+        user.setPasswordResetHash(null);
+        user.setPasswordResetExpiresAt(null);
     }
 }

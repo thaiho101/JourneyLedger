@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import PasswordResetPage from "./pages/PasswordResetPage";
 import LoginPage from "./pages/LoginPage";
 import JourneyPage from "./pages/JourneyPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -16,6 +17,8 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />}></Route>
+        <Route path="/forgot-password" element={<PasswordResetPage key="request" />} />
+        <Route path="/reset-password" element={<PasswordResetPage key="reset" reset />} />
         <Route path="/register" element={<RegisterPage />}></Route>
         <Route path="/journeys" element={<JourneyPage />}></Route>
         <Route path="/account" element={<AccountPage />}></Route>

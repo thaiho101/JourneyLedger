@@ -1,46 +1,42 @@
 package com.fortuneterm.journeyledger.service;
 
+import java.time.Instant;
+import java.util.Date;
+
+import javax.crypto.SecretKey;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
 import com.fortuneterm.journeyledger.entity.User;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import java.nio.charset.StandardCharsets;
-
-import java.security.Key;
-import java.util.Date;
 
 @Service
 public class JwtService {
-    private static final String SECRET_KEY = "my-super-secret-key-for-journeyledger-application-123456";
-    
-    private static final long EXPIRATION_TIME = 1000 * 60 * 60; //1 hour
+    private final SecretKey signingKey;
+
+    public JwtService(@Value("${JWT_SECRET_BASE64:}") String secret) {
+        signingKey = secret.isBlank()
+                ? Jwts.SIG.HS256.key().build()
+                : Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+    }
 
     public String generateToken(User user) {
+        Instant now = Instant.now();
         return Jwts.builder()
-                    .subject(user.getEmail())
-                    .issuedAt(new Date())
-                    .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
-                    .signWith(getSigningKey())
-                    .compact();
+                .subject(user.getEmail())
+                .claim("sessionVersion", user.getSessionVersion())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusSeconds(3600)))
+                .signWith(signingKey)
+                .compact();
     }
 
-    private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(
-            SECRET_KEY.getBytes(StandardCharsets.UTF_8)
-        );
-    }
-
-    public String extractEmail(String token) {
-        return Jwts.parser().verifyWith((javax.crypto.SecretKey) getSigningKey()).build().parseSignedClaims(token).getPayload().getSubject();
-    }
-
-    public boolean isTokenValid(String token) {
-        try {
-            extractEmail(token);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+    public Claims parseClaims(String token) {
+        return Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
     }
 }
