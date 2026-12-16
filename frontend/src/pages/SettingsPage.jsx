@@ -4,7 +4,6 @@ import { useState } from "react";
 import AppLayout from "../components/AppLayout";
 import { changePassword } from "../services/settingsService";
 import "../styles/SettingsPage.css";
-import "../styles/JourneyForm.css";
 import { PiEyeClosedDuotone } from "react-icons/pi";
 import { FaRegEye } from "react-icons/fa";
 import { TbLockPassword } from "react-icons/tb";
@@ -33,34 +32,37 @@ function SettingsPage() {
 
             alert(t("🎉 Congratulations! Password changed successfully"));
 
-            setConfirmPassword("");
+            setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-        } catch (error) {
+        } catch {
             alert(t("❌ Error: Failed to change password! Please try again."));
         }
     }
 
     return (
         <AppLayout title={t("Settings")}>
-            <div className="page-container">
+            <div className="settings-layout">
+                <section className="settings-card settings-language" aria-label={t("Language")}>
+                    <LanguagePicker />
+                </section>
+                <section className="settings-card" aria-labelledby="settings-password-title">
 
-                <LanguagePicker />
-                <div className="settings-card">
-
-                    <h2 className="settings-title">{t("Change Password")}</h2>
+                    <h2 className="settings-title" id="settings-password-title">{t("Change Password")}</h2>
 
                     <form
                         className="settings-form"
                         onSubmit={handleSubmit}
                     >
 
-                        <div className="settings-row auth-form-group">
-                            <label>{t("Current Password")}</label>
+                        <div className="settings-row">
+                            <label htmlFor="settings-current-password">{t("Current Password")}</label>
 
                             <div className="input-form-group">
                                 <div className="input-icon"><TbLockPassword /></div>
                                 <input
+                                    id="settings-current-password"
+                                    autoComplete="current-password"
                                     type={showCurrentPassword ? 'text' : 'password'}
                                     value={currentPassword}
                                     onChange={(e) =>
@@ -78,12 +80,14 @@ function SettingsPage() {
 
                         </div>
 
-                        <div className="settings-row auth-form-group">
-                            <label>{t("New Password")}</label>
+                        <div className="settings-row">
+                            <label htmlFor="settings-new-password">{t("New Password")}</label>
 
                             <div className="input-form-group">
                                 <div className="input-icon"><TbLockPassword /></div>
                                 <input
+                                    id="settings-new-password"
+                                    autoComplete="new-password"
                                     type={showNewPassword ? 'text' : 'password'}
                                     value={newPassword}
                                     onChange={(e) =>
@@ -100,12 +104,14 @@ function SettingsPage() {
                             </div>
                         </div>
 
-                        <div className="settings-row auth-form-group">
-                            <label>{t("Confirm Password")}</label>
+                        <div className="settings-row">
+                            <label htmlFor="settings-confirm-password">{t("Confirm Password")}</label>
 
                             <div className="input-form-group">
                                 <div className="input-icon"><TbLockPassword /></div>
                                 <input
+                                    id="settings-confirm-password"
+                                    autoComplete="new-password"
                                     type={showConfirmPassword ? 'text' : 'password'}
                                     value={confirmPassword}
                                     onChange={(e) =>
@@ -130,8 +136,7 @@ function SettingsPage() {
                         </div>
 
                     </form>
-
-                </div>
+                </section>
 
             </div>
         </AppLayout>
