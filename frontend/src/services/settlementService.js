@@ -48,6 +48,7 @@ export async function getBalanceDetails(journeyId, debt) {
         fromUserId: debt.fromUserId,
         toUserId: debt.toUserId,
         currency: debt.currency,
+        direct: Boolean(debt.debtPath),
     });
 
     const response = await fetch(

@@ -59,9 +59,13 @@ function getActivity(transactions, settlements, personId) {
 
     for (const settlement of settlements) {
         if (settlement.status !== "CONFIRMED") continue;
-        addActivity(settlement.toUserId, settlement.fromUserId, settlement.currency, Math.round(Number(settlement.amount) * 100), {
-            id: `payment-${settlement.id}`, date: settlement.respondedAt || settlement.settledAt,
-        });
+        const path = settlement.debtPath?.length ? settlement.debtPath : [settlement.fromUserId, settlement.toUserId];
+        for (let index = 1; index < path.length; index += 1) {
+            addActivity(path[index], path[index - 1], settlement.currency, Math.round(Number(settlement.amount) * 100), {
+                id: `payment-${settlement.id}-${index}`, date: settlement.respondedAt || settlement.settledAt,
+                offsetPayment: path.length > 2,
+            });
+        }
     }
     return activity.sort((first, second) => new Date(first.date) - new Date(second.date));
 }
@@ -212,6 +216,7 @@ export default function PersonBalance({ journeyName, participants, transactions,
     };
     const activityText = (entry, group, styled = false) => {
         const [payer, recipient] = entry.signed > 0 ? [personName, otherName(group)] : [otherName(group), personName];
+        if (entry.offsetPayment) return t("Debt reduced by an offset payment of {amount}", { amount: money(entry.cents, entry.currency) });
         const template = entry.transaction ? "{payer} covered {amount} for {recipient}" : "{payer} repaid {recipient} {amount}";
         const amount = money(entry.cents, entry.currency);
         if (!styled) return t(template, { payer, recipient, amount });

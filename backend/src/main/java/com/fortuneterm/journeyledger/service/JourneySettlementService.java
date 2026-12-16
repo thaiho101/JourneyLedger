@@ -43,13 +43,14 @@ public class JourneySettlementService {
     private final JourneyBalanceService journeyBalanceService;
     private final AppNotificationRepository notificationRepository;
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public SettlementResponse createSettlement(
             Long journeyId,
             CreateSettlementRequest request,
             Authentication authentication
     ) {
         User currentUser = getCurrentUser(authentication);
+        journeyRepository.lockById(journeyId);
         Journey journey = getJourney(journeyId);
 
         journeyShareService.validateReadAccess(journey, currentUser);
@@ -74,31 +75,34 @@ public class JourneySettlementService {
         journeyShareService.validateReadAccess(journey, toUser);
 
         BigDecimal amount = normalizeAmount(request.getAmount());
-        DebtResponse debt = getOutstandingDebt(
-                journeyId,
-                fromUser,
-                toUser,
-                request.getCurrency(),
-                authentication
-        );
-
-        BigDecimal pendingAmount = getPendingAmount(
-                journey,
-                fromUser,
-                toUser,
-                request.getCurrency()
-        );
-        BigDecimal availableAmount = debt.getAmount()
-                .subtract(pendingAmount);
-
-        if (amount.compareTo(availableAmount) > 0) {
-            throw new InvalidSettlementException(
-                    "Payment amount exceeds the debt still available after pending payments"
-            );
+        List<Long> path = request.getDebtPath() == null
+                ? List.of(fromUser.getId(), toUser.getId()) : request.getDebtPath();
+        String requestId = request.getRequestId() == null ? null : request.getRequestId().toString();
+        if (requestId != null) {
+            var existing = settlementRepository.findByJourney(journey).stream()
+                    .filter(payment -> fromUser.getId().equals(payment.getFromUser().getId()))
+                    .filter(payment -> requestId.equals(payment.getRequestId())).findFirst();
+            if (existing.isPresent()) {
+                JourneySettlement payment = existing.get();
+                if (!payment.getToUser().getId().equals(toUser.getId()) || payment.getCurrency() != request.getCurrency()
+                        || payment.getAmount().compareTo(amount) != 0
+                        || !payment.getDebtPath().equals(path)) {
+                    throw new InvalidSettlementException("Payment request ID was already used for a different payment");
+                }
+                return toResponse(payment);
+            }
         }
+        if (path.size() < 2 || path.size() > 3 || new java.util.HashSet<>(path).size() != path.size()
+                || !fromUser.getId().equals(path.get(0)) || !toUser.getId().equals(path.get(path.size() - 1))) {
+            throw new InvalidSettlementException("Invalid payment allocation");
+        }
+        requireAvailable(journey, request.getCurrency(), path, amount,
+                settlementRepository.findByJourneyAndStatus(journey, SettlementStatus.PENDING));
 
         JourneySettlement settlement = new JourneySettlement();
         settlement.setJourney(journey);
+        settlement.setRequestId(requestId);
+        settlement.getDebtPath().addAll(path);
         settlement.setFromUser(fromUser);
         settlement.setToUser(toUser);
         settlement.setAmount(amount);
@@ -143,13 +147,14 @@ public class JourneySettlementService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public SettlementResponse confirmSettlement(
             Long journeyId,
             Long settlementId,
             Authentication authentication
     ) {
         User currentUser = getCurrentUser(authentication);
+        journeyRepository.lockById(journeyId);
         Journey journey = getJourney(journeyId);
         journeyShareService.validateReadAccess(journey, currentUser);
 
@@ -157,7 +162,6 @@ public class JourneySettlementService {
                 journey,
                 settlementId
         );
-        requirePending(settlement);
 
         if (!settlement.getToUser().getId().equals(currentUser.getId())) {
             throw new InvalidCredentialsException(
@@ -165,18 +169,27 @@ public class JourneySettlementService {
             );
         }
 
-        DebtResponse debt = getOutstandingDebt(
-                journeyId,
-                settlement.getFromUser(),
-                settlement.getToUser(),
-                settlement.getCurrency(),
-                authentication
-        );
-
-        if (settlement.getAmount().compareTo(debt.getAmount()) > 0) {
-            throw new InvalidSettlementException(
-                    "This payment now exceeds the outstanding debt and cannot be confirmed"
+        if (settlement.getStatus() == SettlementStatus.CONFIRMED && !settlement.getDebtPath().isEmpty()) {
+            return toResponse(settlement);
+        }
+        requirePending(settlement);
+        if (!settlement.getDebtPath().isEmpty()) {
+            requireAvailable(journey, settlement.getCurrency(), settlement.getDebtPath(), settlement.getAmount(), List.of());
+        } else {
+            DebtResponse debt = getOutstandingDebt(
+                    journeyId,
+                    settlement.getFromUser(),
+                    settlement.getToUser(),
+                    settlement.getCurrency(),
+                    authentication
             );
+
+            if (settlement.getAmount().compareTo(debt.getAmount()) > 0) {
+                throw new InvalidSettlementException(
+                        "This payment now exceeds the outstanding debt and cannot be confirmed"
+                );
+            }
+
         }
 
         settlement.setStatus(SettlementStatus.CONFIRMED);
@@ -187,7 +200,7 @@ public class JourneySettlementService {
         return saveOutcome(settlement, settlement.getFromUser());
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public SettlementResponse rejectSettlement(
             Long journeyId,
             Long settlementId,
@@ -195,6 +208,7 @@ public class JourneySettlementService {
             Authentication authentication
     ) {
         User currentUser = getCurrentUser(authentication);
+        journeyRepository.lockById(journeyId);
         Journey journey = getJourney(journeyId);
         journeyShareService.validateReadAccess(journey, currentUser);
 
@@ -223,13 +237,14 @@ public class JourneySettlementService {
         return saveOutcome(settlement, settlement.getFromUser());
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public SettlementResponse cancelSettlement(
             Long journeyId,
             Long settlementId,
             Authentication authentication
     ) {
         User currentUser = getCurrentUser(authentication);
+        journeyRepository.lockById(journeyId);
         Journey journey = getJourney(journeyId);
         journeyShareService.validateReadAccess(journey, currentUser);
 
@@ -250,6 +265,14 @@ public class JourneySettlementService {
         settlement.setRespondedAt(LocalDateTime.now());
 
         return saveOutcome(settlement, settlement.getToUser());
+    }
+
+    private void requireAvailable(Journey journey, Currency currency, List<Long> path,
+            BigDecimal amount, List<JourneySettlement> pending) {
+        BigDecimal available = journeyBalanceService.loadPairDebts(journey).available(currency, path, pending);
+        if (amount.compareTo(available) > 0) {
+            throw new InvalidSettlementException("The underlying debts changed. Refresh balances and review this payment.");
+        }
     }
 
     private SettlementResponse saveOutcome(JourneySettlement settlement, User recipient) {
@@ -288,27 +311,6 @@ public class JourneySettlementService {
                         new InvalidSettlementException(
                                 "No outstanding debt exists between these users in this currency"
                         ));
-    }
-
-    private BigDecimal getPendingAmount(
-            Journey journey,
-            User fromUser,
-            User toUser,
-            Currency currency
-    ) {
-        return settlementRepository
-                .findByJourneyAndStatus(
-                        journey,
-                        SettlementStatus.PENDING
-                )
-                .stream()
-                .filter(settlement -> settlement.getFromUser()
-                        .getId().equals(fromUser.getId()))
-                .filter(settlement -> settlement.getToUser()
-                        .getId().equals(toUser.getId()))
-                .filter(settlement -> settlement.getCurrency() == currency)
-                .map(JourneySettlement::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private void requirePending(JourneySettlement settlement) {
@@ -417,6 +419,7 @@ public class JourneySettlementService {
         response.setToUserName(getFullName(toUser));
         response.setToUserEmail(toUser.getEmail());
         response.setAmount(settlement.getAmount());
+        response.setDebtPath(List.copyOf(settlement.getDebtPath()));
         response.setCurrency(settlement.getCurrency());
         response.setStatus(
                 settlement.getStatus() == null
@@ -451,6 +454,18 @@ public class JourneySettlementService {
         SettlementResponse response = toResponse(settlement);
 
         if (response.getStatus() != SettlementStatus.PENDING) {
+            return response;
+        }
+
+        if (!settlement.getDebtPath().isEmpty()) {
+            if (settlement.getDebtPath().size() == 2) {
+                BigDecimal amount = balance.getDirectPayments().stream()
+                        .filter(option -> option.currency() == settlement.getCurrency()
+                                && option.debtPath().equals(settlement.getDebtPath()))
+                        .map(JourneyBalanceResponse.PaymentOption::amount).findFirst().orElse(BigDecimal.ZERO);
+                response.setOutstandingBeforeConfirmation(amount);
+                response.setRemainingAfterConfirmation(amount.subtract(settlement.getAmount()).max(BigDecimal.ZERO));
+            }
             return response;
         }
 

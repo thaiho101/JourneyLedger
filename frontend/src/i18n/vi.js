@@ -1,4 +1,17 @@
 export default {
+    "Payment options": "Cách thanh toán",
+    "Pay directly": "Trả trực tiếp",
+    "Offset suggestions": "Gợi ý bù trừ",
+    "Direct balances": "Công nợ trực tiếp",
+    "Suggested transfer": "Đề xuất chuyển",
+    "No offset suggestions": "Chưa có gợi ý bù trừ",
+    "Debts covered by this payment": "Các khoản nợ được giảm khi xác nhận",
+    "Each suggestion is an alternative. One transfer can cover multiple debts. Confirmed payments update the remaining suggestions.": "Mỗi gợi ý là một phương án riêng. Một lần chuyển có thể giảm nhiều khoản nợ. Sau khi xác nhận thanh toán, ứng dụng sẽ tính lại các gợi ý.",
+    "{count} suggested options": "{count} phương án",
+    "{payer} pays {recipient} on behalf of {member}.": "{payer} chuyển cho {recipient} để trả thay {member}.",
+    "These are related expenses and confirmed payments for the selected members.": "Các khoản chi và thanh toán đã xác nhận liên quan đến hai thành viên này.",
+    "Debt reduced by an offset payment of {amount}": "Công nợ giảm {amount} nhờ thanh toán bù trừ",
+
     "Payment details": "Chi tiết khoản tiền",
     "Above 0, {person} is owed money. Below 0, {person} owes money. Each dot marks an activity.": "Trên 0, {person} sẽ nhận tiền. Dưới 0, {person} còn phải trả. Mỗi chấm là một giao dịch hoặc lần trả tiền.",
     "Direct balances with {person}, before group simplification.": "Công nợ trực tiếp với {person}, trước khi bù trừ cả nhóm.",

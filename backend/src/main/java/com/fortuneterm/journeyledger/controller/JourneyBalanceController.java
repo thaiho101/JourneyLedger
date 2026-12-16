@@ -41,6 +41,7 @@ public class JourneyBalanceController {
             @RequestParam Long fromUserId,
             @RequestParam Long toUserId,
             @RequestParam Currency currency,
+            @RequestParam(defaultValue = "false") boolean direct,
             Authentication authentication
     ) {
         return ResponseEntity.ok(
@@ -49,7 +50,8 @@ public class JourneyBalanceController {
                         fromUserId,
                         toUserId,
                         currency,
-                        authentication
+                        authentication,
+                        direct
                 )
         );
     }

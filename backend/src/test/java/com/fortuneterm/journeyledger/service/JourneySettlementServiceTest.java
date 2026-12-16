@@ -111,7 +111,7 @@ class JourneySettlementServiceTest {
         );
 
         assertEquals(
-                "Payment amount exceeds the debt still available after pending payments",
+                "The underlying debts changed. Refresh balances and review this payment.",
                 exception.getMessage()
         );
         verify(settlementRepository, never())
@@ -142,10 +142,7 @@ class JourneySettlementServiceTest {
     void createSettlement_shouldRejectWhenNoDebtExists() {
         prepareBase(debtor);
         prepareParticipantUsers();
-        when(journeyBalanceService.getJourneyBalance(10L, authentication))
-                .thenReturn(new JourneyBalanceResponse(
-                        10L, journey.getJourneyName(), List.of()
-                ));
+        when(journeyBalanceService.loadPairDebts(journey)).thenReturn(new PairDebts());
 
         assertThrows(
                 InvalidSettlementException.class,
@@ -348,14 +345,71 @@ class JourneySettlementServiceTest {
         assertEquals(SettlementStatus.CONFIRMED, history.get(0).getStatus());
     }
 
+    @Test
+    void directPaymentThenOffsetUsesOnlyRemainingDebt() {
+        PairDebts pairs = new PairDebts();
+        List<Long> path = List.of(1L, 2L, 3L);
+        pairs.add(Currency.USD, 1L, 2L, new BigDecimal("100.00"));
+        pairs.add(Currency.USD, 2L, 3L, new BigDecimal("100.00"));
+
+        JourneySettlement direct = createSettlement(101L, "40.00", SettlementStatus.PENDING);
+        assertEquals(new BigDecimal("60.00"), pairs.available(Currency.USD, path, List.of(direct)));
+
+        pairs.include(direct);
+        assertEquals(new BigDecimal("60.00"), pairs.available(Currency.USD, path, List.of()));
+
+        JourneySettlement offset = createSettlement(102L, "60.00", SettlementStatus.CONFIRMED);
+        offset.setToUser(outsider);
+        offset.getDebtPath().addAll(path);
+        pairs.include(offset);
+        assertEquals(BigDecimal.ZERO, pairs.available(Currency.USD, path, List.of()));
+        assertEquals(new BigDecimal("40.00"), pairs.available(Currency.USD, List.of(2L, 3L), List.of()));
+        assertEquals(BigDecimal.ZERO, pairs.available(Currency.THB, List.of(2L, 3L), List.of()));
+    }
+
+    @Test
+    void confirmOffsetRejectsWhenAnotherPaymentConsumedPartOfItsPath() {
+        prepareBase(outsider);
+        JourneySettlement offset = createSettlement(103L, "100.00", SettlementStatus.PENDING);
+        offset.setToUser(outsider);
+        offset.getDebtPath().addAll(List.of(1L, 2L, 3L));
+        when(settlementRepository.findByIdAndJourney(103L, journey)).thenReturn(Optional.of(offset));
+
+        PairDebts pairs = new PairDebts();
+        pairs.add(Currency.USD, 1L, 2L, new BigDecimal("60.00"));
+        pairs.add(Currency.USD, 2L, 3L, new BigDecimal("100.00"));
+        when(journeyBalanceService.loadPairDebts(journey)).thenReturn(pairs);
+
+        assertThrows(InvalidSettlementException.class,
+                () -> settlementService.confirmSettlement(10L, 103L, authentication));
+        assertEquals(SettlementStatus.PENDING, offset.getStatus());
+        verify(settlementRepository, never()).save(offset);
+    }
+
+    @Test
+    void retryWithSameRequestIdReturnsOriginalPayment() {
+        prepareBase(debtor);
+        prepareParticipantUsers();
+        var request = createRequest("10.00");
+        request.setRequestId(java.util.UUID.randomUUID());
+        JourneySettlement saved = createSettlement(104L, "10.00", SettlementStatus.PENDING);
+        saved.setRequestId(request.getRequestId().toString());
+        saved.getDebtPath().addAll(List.of(debtor.getId(), creditor.getId()));
+        when(settlementRepository.findByJourney(journey)).thenReturn(List.of(saved));
+
+        assertEquals(104L, settlementService.createSettlement(10L, request, authentication).getId());
+        verify(settlementRepository, never()).save(any(JourneySettlement.class));
+    }
+
     private void prepareCreate(
             String debtAmount,
             List<JourneySettlement> pending
     ) {
         prepareBase(debtor);
         prepareParticipantUsers();
-        when(journeyBalanceService.getJourneyBalance(10L, authentication))
-                .thenReturn(balance(debtAmount));
+        PairDebts pairs = new PairDebts();
+        pairs.add(Currency.USD, debtor.getId(), creditor.getId(), new BigDecimal(debtAmount));
+        when(journeyBalanceService.loadPairDebts(journey)).thenReturn(pairs);
         when(settlementRepository.findByJourneyAndStatus(
                 journey, SettlementStatus.PENDING
         )).thenReturn(pending);

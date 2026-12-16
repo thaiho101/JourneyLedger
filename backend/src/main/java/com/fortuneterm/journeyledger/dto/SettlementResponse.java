@@ -77,4 +77,5 @@ public class SettlementResponse {
         this.createdByUserName = createdByUserName;
         this.settledAt = settledAt;
     }
+    private java.util.List<Long> debtPath;
 }

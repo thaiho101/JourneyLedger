@@ -34,4 +34,8 @@ public class CreateSettlementRequest {
 
     @Size(max = 500, message = "Note cannot exceed 500 characters")
     private String note;
+    @Size(max = 3)
+    private java.util.List<@NotNull Long> debtPath;
+
+    private java.util.UUID requestId;
 }

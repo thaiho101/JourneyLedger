@@ -71,8 +71,10 @@ public class JourneyBalanceService {
                 new EnumMap<>(Currency.class);
         Map<Long, User> usersById = new HashMap<>();
 
+        PairDebts pairs = new PairDebts();
         for (Transaction transaction
                 : transactionRepository.findByJourney(journey)) {
+            pairs.include(transaction);
             includeTransaction(
                     transaction,
                     balancesByCurrency,
@@ -80,8 +82,8 @@ public class JourneyBalanceService {
             );
         }
 
-        for (JourneySettlement settlement
-                : settlementRepository.findByJourney(journey)) {
+        List<JourneySettlement> settlements = settlementRepository.findByJourney(journey);
+        for (JourneySettlement settlement : settlements) {
             /*
              * Null means a legacy settlement created before statuses
              * existed. Those records were already final, so they remain
@@ -90,6 +92,7 @@ public class JourneyBalanceService {
             if (settlement.getStatus() == null
                     || settlement.getStatus()
                             == SettlementStatus.CONFIRMED) {
+                pairs.include(settlement);
                 includeSettlement(
                         settlement,
                         balancesByCurrency,
@@ -98,11 +101,38 @@ public class JourneyBalanceService {
             }
         }
 
-        return new JourneyBalanceResponse(
-                journey.getId(),
-                journey.getJourneyName(),
-                createDebts(balancesByCurrency, usersById)
-        );
+        List<JourneySettlement> pending = settlements.stream()
+                .filter(payment -> payment.getStatus() == SettlementStatus.PENDING).toList();
+        List<JourneyBalanceResponse.PaymentOption> direct = new ArrayList<>();
+        List<JourneyBalanceResponse.PaymentOption> offsets = new ArrayList<>();
+        for (Currency currency : Currency.values()) {
+            pairs.edges(currency).forEach((edge, amount) -> {
+                var path = List.of(edge.from(), edge.to());
+                direct.add(paymentOption(path, currency, amount, pairs.available(currency, path, pending), usersById));
+            });
+            for (var path : pairs.offsetPaths(currency)) {
+                BigDecimal available = pairs.available(currency, path, pending);
+                if (available.signum() > 0) offsets.add(paymentOption(path, currency, available, available, usersById));
+            }
+        }
+        return new JourneyBalanceResponse(journey.getId(), journey.getJourneyName(),
+                createDebts(balancesByCurrency, usersById), direct, offsets);
+    }
+
+    private JourneyBalanceResponse.PaymentOption paymentOption(List<Long> path, Currency currency,
+            BigDecimal amount, BigDecimal available, Map<Long, User> users) {
+        List<String> names = path.stream().map(users::get).map(this::getFullName).toList();
+        return new JourneyBalanceResponse.PaymentOption(path.get(0), names.get(0),
+                path.get(path.size() - 1), names.get(names.size() - 1), amount, currency, path, names, available);
+    }
+
+    PairDebts loadPairDebts(Journey journey) {
+        PairDebts pairs = new PairDebts();
+        transactionRepository.findByJourney(journey).forEach(pairs::include);
+        settlementRepository.findByJourney(journey).stream()
+                .filter(payment -> payment.getStatus() == null || payment.getStatus() == SettlementStatus.CONFIRMED)
+                .forEach(pairs::include);
+        return pairs;
     }
 
     @Transactional(readOnly = true)
@@ -196,6 +226,12 @@ public class JourneyBalanceService {
             Currency currency,
             Authentication authentication
     ) {
+        return getJourneyBalanceDetails(journeyId, fromUserId, toUserId, currency, authentication, false);
+    }
+
+    @Transactional(readOnly = true)
+    public JourneyBalanceDetailResponse getJourneyBalanceDetails(Long journeyId, Long fromUserId,
+            Long toUserId, Currency currency, Authentication authentication, boolean direct) {
         User currentUser = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new UserNotFoundException("User not found"));
         Journey journey = journeyRepository.findById(journeyId)
@@ -218,7 +254,21 @@ public class JourneyBalanceService {
             }
         }
 
-        DebtResponse debt = createDebts(balancesByCurrency, usersById).stream()
+        List<DebtResponse> debts = createDebts(balancesByCurrency, usersById);
+        if (direct) {
+            PairDebts pairs = new PairDebts();
+            transactions.forEach(pairs::include);
+            settlements.stream().filter(payment -> payment.getStatus() == null
+                    || payment.getStatus() == SettlementStatus.CONFIRMED).forEach(pairs::include);
+            BigDecimal amount = pairs.edges(currency).getOrDefault(new PairDebts.Edge(fromUserId, toUserId), BigDecimal.ZERO);
+            if (amount.signum() <= 0) throw new IllegalArgumentException("The selected outstanding balance no longer exists");
+            User from = usersById.get(fromUserId);
+            User to = usersById.get(toUserId);
+            debts = List.of(new DebtResponse(fromUserId, getFullName(from), from.getEmail(),
+                    toUserId, getFullName(to), to.getEmail(), amount, currency));
+        }
+
+        DebtResponse debt = debts.stream()
                 .filter(item -> item.getFromUserId().equals(fromUserId)
                         && item.getToUserId().equals(toUserId)
                         && item.getCurrency() == currency)
@@ -238,7 +288,8 @@ public class JourneyBalanceService {
                 .filter(settlement -> settlement.getCurrency() == currency)
                 .filter(settlement -> settlement.getStatus() == null
                         || settlement.getStatus() == SettlementStatus.CONFIRMED)
-                .filter(settlement -> involvesEitherUser(settlement, fromUserId, toUserId))
+                .filter(settlement -> involvesEitherUser(settlement, fromUserId, toUserId)
+                        || settlement.getDebtPath().contains(fromUserId) || settlement.getDebtPath().contains(toUserId))
                 .sorted(Comparator.comparing(
                         JourneySettlement::getSettledAt,
                         Comparator.nullsLast(Comparator.reverseOrder())
@@ -370,6 +421,11 @@ public class JourneyBalanceService {
 
         usersById.put(fromUser.getId(), fromUser);
         usersById.put(toUser.getId(), toUser);
+        for (Long userId : settlement.getDebtPath()) {
+            if (!usersById.containsKey(userId)) {
+                userRepository.findById(userId).ifPresent(user -> usersById.put(userId, user));
+            }
+        }
 
         Map<Long, BigDecimal> balances =
                 balancesByCurrency.computeIfAbsent(
