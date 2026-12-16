@@ -2552,3 +2552,12 @@ tbody tr:nth-child(even) {
     background: #15803d;
     color: #fff;
 }
+
+.person-balance-sentence {
+    color: #334155;
+    font-weight: 500;
+}
+
+.person-balance-sentence :is(.balance-tone-in, .balance-tone-out) {
+    font-weight: 700;
+}
