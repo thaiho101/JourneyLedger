@@ -68,6 +68,7 @@ public class AuthService {
         User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
 
         UserResponse res = new UserResponse();
+        res.setId(user.getId());
         res.setFirstName(user.getFirstName());
         res.setLastName(user.getLastName());
         res.setEmail(user.getEmail());
