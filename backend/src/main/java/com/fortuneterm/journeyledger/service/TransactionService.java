@@ -63,7 +63,7 @@ public class TransactionService {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
 
-        Journey journey = journeyRepository.findById(id).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
+        Journey journey = journeyRepository.lockById(id).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
 
         journeyShareService.validateEditAccess(journey, user);
 
@@ -121,7 +121,7 @@ public class TransactionService {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
         
-        Journey journey = journeyRepository.findById(journeyId).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
+        Journey journey = journeyRepository.lockById(journeyId).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
 
         journeyShareService.validateEditAccess(journey, user);
 
@@ -158,7 +158,7 @@ public class TransactionService {
         User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("User not found"));
         
 
-        Journey journey = journeyRepository.findById(journeyId).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
+        Journey journey = journeyRepository.lockById(journeyId).orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
 
         journeyShareService.validateEditAccess(journey, user);
 

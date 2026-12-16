@@ -59,9 +59,13 @@ function getActivity(transactions, settlements, personId) {
 
     for (const settlement of settlements) {
         if (settlement.status !== "CONFIRMED") continue;
-        addActivity(settlement.toUserId, settlement.fromUserId, settlement.currency, Math.round(Number(settlement.amount) * 100), {
-            id: `payment-${settlement.id}`, date: settlement.respondedAt || settlement.settledAt,
-        });
+        const path = settlement.debtPath?.length ? settlement.debtPath : [settlement.fromUserId, settlement.toUserId];
+        for (let index = 1; index < path.length; index += 1) {
+            addActivity(path[index], path[index - 1], settlement.currency, Math.round(Number(settlement.amount) * 100), {
+                id: `payment-${settlement.id}-${index}`, date: settlement.respondedAt || settlement.settledAt,
+                offsetPayment: path.length > 2,
+            });
+        }
     }
     return activity.sort((first, second) => new Date(first.date) - new Date(second.date));
 }
@@ -72,12 +76,27 @@ function balanceTone(cents) {
     return cents > 0 ? "in" : cents < 0 ? "out" : "zero";
 }
 
+function PaymentSentence({ template, payer, recipient, amount, amountTone }) {
+    const parts = {
+        "{payer}": <span className="balance-tone-out">{payer}</span>,
+        "{recipient}": <span className="balance-tone-in">{recipient}</span>,
+        "{amount}": <span className={`balance-tone-${amountTone}`}>{amount}</span>,
+    };
+    return (
+        <span className="person-balance-sentence">
+            {t(template).split(/(\{(?:payer|recipient|amount)\})/g).map((part, index) => (
+                <span key={index}>{parts[part] ?? part}</span>
+            ))}
+        </span>
+    );
+}
+
 function BalanceLabel({ cents, currency, text }) {
     const DirectionIcon = cents > 0 ? FiArrowDownLeft : FiArrowUpRight;
     return (
         <strong className={`balance-with-icon balance-tone-${balanceTone(cents)}`}>
             {cents !== 0 && <DirectionIcon aria-hidden="true" />}
-            {text(cents, currency)}
+            {text(cents, currency, true)}
             {cents === 0 && <FiCheckCircle className="balance-settled-tick" aria-hidden="true" />}
         </strong>
     );
@@ -186,16 +205,23 @@ export default function PersonBalance({ journeyName, participants, transactions,
     const detail = groups.get(selectedPair);
     const personName = names.get(personId) || t("Person");
     const otherName = (group) => names.get(group.otherId) || t("Former participant");
-    const balanceText = (group) => (cents, currency) => {
+    const balanceText = (group) => (cents, currency, styled = false) => {
         if (cents === 0) return t("Settled");
         const [payer, recipient] = cents > 0 ? [otherName(group), personName] : [personName, otherName(group)];
-        return t("{payer} still owes {recipient} {amount}", { payer, recipient, amount: money(Math.abs(cents), currency) });
+        const amount = money(Math.abs(cents), currency);
+        const template = "{payer} still owes {recipient} {amount}";
+        if (!styled) return t(template, { payer, recipient, amount });
+        return <PaymentSentence template={template} payer={payer} recipient={recipient}
+            amount={amount} amountTone={balanceTone(cents)} />;
     };
-    const activityText = (entry, group) => {
+    const activityText = (entry, group, styled = false) => {
         const [payer, recipient] = entry.signed > 0 ? [personName, otherName(group)] : [otherName(group), personName];
-        return t(entry.transaction ? "{payer} covered {amount} for {recipient}" : "{payer} repaid {recipient} {amount}", {
-            payer, recipient, amount: money(entry.cents, entry.currency),
-        });
+        if (entry.offsetPayment) return t("Debt reduced by an offset payment of {amount}", { amount: money(entry.cents, entry.currency) });
+        const template = entry.transaction ? "{payer} covered {amount} for {recipient}" : "{payer} repaid {recipient} {amount}";
+        const amount = money(entry.cents, entry.currency);
+        if (!styled) return t(template, { payer, recipient, amount });
+        return <PaymentSentence template={template} payer={payer} recipient={recipient}
+            amount={amount} amountTone={balanceTone(entry.signed)} />;
     };
     const reportTitle = detail
         ? `${personName} · ${otherName(detail)} · ${detail.currency}`
@@ -262,7 +288,7 @@ export default function PersonBalance({ journeyName, participants, transactions,
                                     </button>
                                 ) : <strong className="balance-with-icon"><FiCornerUpLeft aria-hidden="true" /> {t("Repayment")}</strong>}
                                 <div>{activityTime.format(new Date(entry.date))}</div>
-                                <div>{activityText(entry, detail)}</div>
+                                <div>{activityText(entry, detail, true)}</div>
                                 <div>{t("Balance after activity:")}{" "}
                                     <BalanceLabel cents={entry.balance} currency={entry.currency} text={balanceText(detail)} />
                                 </div>

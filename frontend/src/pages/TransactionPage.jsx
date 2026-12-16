@@ -262,7 +262,7 @@ function TransactionPage() {
 
     const [categorySummary, setCategorySummary] = useState([]);
     const [participants, setParticipants] = useState([]);
-    const [journeyDebts, setJourneyDebts] = useState([]);
+    const [journeyBalance, setJourneyBalance] = useState(null);
     const [balanceLoading, setBalanceLoading] = useState(true);
     const [balanceError, setBalanceError] = useState("");
 
@@ -460,7 +460,7 @@ function TransactionPage() {
             setBalanceError("");
 
             const balanceData = await getJourneyBalance(journeyId);
-            setJourneyDebts(balanceData.debts || []);
+            setJourneyBalance(balanceData);
         } catch (error) {
             console.error("Load journey balance failed:", error);
             setBalanceError(t("Balance could not be loaded."));
@@ -1119,7 +1119,7 @@ function TransactionPage() {
                     setIsBalanceModalOpen(false);
                     setTransactionDetails(transaction);
                 }}
-                debts={journeyDebts}
+                journeyBalance={journeyBalance}
                 balanceLoading={balanceLoading}
                 balanceError={balanceError}
                 refreshBalance={refreshJourneyBalance}

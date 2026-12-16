@@ -86,6 +86,16 @@ public class JourneySettlement {
     @Column(name = "responded_at")
     private LocalDateTime respondedAt;
 
+    @jakarta.persistence.ElementCollection
+    @jakarta.persistence.CollectionTable(name = "journey_settlement_debt_path",
+            joinColumns = @JoinColumn(name = "settlement_id"))
+    @jakarta.persistence.OrderColumn(name = "path_position")
+    @Column(name = "user_id", nullable = false)
+    private java.util.List<Long> debtPath = new java.util.ArrayList<>();
+
+    @Column(name = "request_id", length = 36)
+    private String requestId;
+
     @PrePersist
     private void applyDefaults() {
         LocalDateTime now = LocalDateTime.now();

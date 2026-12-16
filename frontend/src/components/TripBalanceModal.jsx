@@ -43,7 +43,7 @@ function formatDate(value) {
 function TripBalanceModal({
     journeyId,
     onClose,
-    debts,
+    journeyBalance,
     journeyName,
     participants,
     transactions,
@@ -56,6 +56,10 @@ function TripBalanceModal({
 }) {
     const [reportTarget, setReportTarget] = useState(null);
     const [activeTab, setActiveTab] = useState(initialTab === "history" ? "history" : "balance");
+    const [paymentMode, setPaymentMode] = useState("direct");
+    const offsets = paymentMode === "offset";
+    const debts = useMemo(() => (offsets ? journeyBalance?.offsetPayments : journeyBalance?.directPayments) ?? [],
+        [journeyBalance, offsets]);
     const [currencyFilter, setCurrencyFilter] = useState("");
     const [historyFrom, setHistoryFrom] = useState("");
     const [historyTo, setHistoryTo] = useState("");
@@ -118,7 +122,7 @@ function TripBalanceModal({
     }, [journeyId]);
 
     const currencyOptions = [...new Set(
-        (activeTab === "history" ? settlements : debts).map((item) => item.currency)
+        (activeTab === "history" ? settlements : [...(journeyBalance?.directPayments ?? []), ...(journeyBalance?.offsetPayments ?? [])]).map((item) => item.currency)
     )].sort();
     const visibleDebts = debts.filter((debt) => !currencyFilter || debt.currency === currencyFilter);
     const visibleHistory = settlements.filter((item) => {
@@ -148,21 +152,25 @@ function TripBalanceModal({
 
 
     function getAvailableDebtAmount(debt) {
-        const pendingAmount = settlements
-            .filter((item) =>
-                item.status === "PENDING" &&
-                item.fromUserId === debt.fromUserId &&
-                item.toUserId === debt.toUserId &&
-                item.currency === debt.currency
-            )
-            .reduce((total, item) => total + Number(item.amount), 0);
+        return Number(debt.availableAmount);
+    }
 
-        return Math.max(0, Number(debt.amount) - pendingAmount);
+    function paymentAllocation(path, names, value, currency) {
+        return (
+            <div className="balance-allocation">
+                <strong>{t("Debts covered by this payment")}</strong>
+                <ul>
+                    {path.slice(1).map((id, index) => (
+                        <li key={id}>{names[index]} → {names[index + 1]} · {formatMoney(value, currency)}</li>
+                    ))}
+                </ul>
+            </div>
+        );
     }
 
     function beginRecord(debt) {
         const availableAmount = getAvailableDebtAmount(debt);
-        setAction({ type: "record", debt, availableAmount });
+        setAction({ type: "record", debt, availableAmount, requestId: crypto.randomUUID() });
         setAmount(String(availableAmount));
         setNote("");
         setReason("");
@@ -174,6 +182,10 @@ function TripBalanceModal({
     }
 
     async function showBalanceDetails(debt) {
+        if (debt.debtPath.length > 2) {
+            setAction({ type: "allocation", debt });
+            return;
+        }
         try {
             setAction({ type: "details", debt });
             setBalanceDetails(null);
@@ -196,6 +208,7 @@ function TripBalanceModal({
             setAction(null);
             alert(`✅ ${successMessage}`);
         } catch (error) {
+            await Promise.all([refreshBalance(), loadHistory()]);
             alert(`❗ ${error.message || t("Payment action failed")}`);
         } finally {
             setSubmitting(false);
@@ -222,6 +235,8 @@ function TripBalanceModal({
                 fromUserId: debt.fromUserId,
                 toUserId: debt.toUserId,
                 amount: paymentAmount,
+                debtPath: debt.debtPath,
+                requestId: action.requestId,
                 currency: debt.currency,
                 note: note.trim() || null,
             }),
@@ -302,6 +317,10 @@ function TripBalanceModal({
                 <div className="balance-modal-body settlement-modal-body">
                     {activeTab !== "person" && (
                         <div className="balance-report-filters">
+                            {activeTab === "balance" && <div className="balance-payment-modes" role="group" aria-label={t("Payment options")}>
+                                <button type="button" aria-pressed={!offsets} onClick={() => { setPaymentMode("direct"); setAction(null); }}>{t("Pay directly")}</button>
+                                <button type="button" aria-pressed={offsets} onClick={() => { setPaymentMode("offset"); setAction(null); }}>{t("Offset suggestions")}</button>
+                            </div>}
                             <label><span>{t("Currency")}</span>
                                 <select value={currencyFilter} onChange={(event) => setCurrencyFilter(event.target.value)}>
                                     <option value="">{t("All currencies")}</option>
@@ -317,7 +336,7 @@ function TripBalanceModal({
                         </div>
                     )}
                     {activeTab === "balance" && !balanceLoading && !balanceError && (
-                        <BalanceReport headerTarget={reportTarget} journeyName={journeyName} title={t("Suggested payments")} scope={reportFilters}
+                        <BalanceReport headerTarget={reportTarget} journeyName={journeyName} title={offsets ? t("Offset suggestions") : t("Direct balances")} scope={reportFilters}
                             headers={["Still owes", "Will receive", "Amount"].map((label) => t(label))}
                             rows={visibleDebts.map((debt) => [debt.fromUserName, debt.toUserName, formatMoney(debt.amount, debt.currency)])} />
                     )}
@@ -331,12 +350,13 @@ function TripBalanceModal({
                     {activeTab === "balance" ? (
                         <>
                             <div className="balance-modal-summary">
-                                <p>{t("Suggested payments after all expenses are combined and simplified.")}</p>
+                                <p>{offsets && t("Each suggestion is an alternative. One transfer can cover multiple debts. Confirmed payments update the remaining suggestions.")}</p>
                                 {!balanceLoading && !balanceError && (
                                     <span className={`balance-status ${visibleDebts.length === 0 ? "settled" : "open"}`}>
                                         {visibleDebts.length === 0
-                                            ? t("All settled up")
-                                            : t(visibleDebts.length === 1 ? "{count} payment" : "{count} payments", { count: visibleDebts.length })}
+                                            ? (offsets ? t("No offset suggestions") : t("All settled up"))
+                                            : offsets ? t("{count} suggested options", { count: visibleDebts.length })
+                                                : t(visibleDebts.length === 1 ? "{count} payment" : "{count} payments", { count: visibleDebts.length })}
                                     </span>
                                 )}
                             </div>
@@ -352,8 +372,8 @@ function TripBalanceModal({
                                 <div className="balance-empty">
                                     <span className="balance-empty-icon">✓</span>
                                     <div>
-                                        <strong>{t("Everyone is settled up")}</strong>
-                                        <p>{t("There are no outstanding payments for this journey.")}</p>
+                                        <strong>{offsets ? t("No offset suggestions") : t("Everyone is settled up")}</strong>
+                                        {!offsets && <p>{t("There are no outstanding payments for this journey.")}</p>}
                                     </div>
                                 </div>
                             ) : (
@@ -361,11 +381,11 @@ function TripBalanceModal({
                                     {visibleDebts.map((debt) => (
                                         <article
                                             className="debt-row settlement-debt-row"
-                                            key={`${debt.fromUserId}-${debt.toUserId}-${debt.currency}`}
+                                            key={`${debt.debtPath.join("-")}-${debt.currency}`}
                                         >
                                             <div className="debt-person">
                                                 <BalanceAvatar name={debt.fromUserName} tone="out" />
-                                                <div><strong className="balance-tone-out">{debt.fromUserName}</strong><small className="expense-color">{t("Still owes")}</small></div>
+                                                <div><strong className="balance-tone-out">{debt.fromUserName}</strong><small className="expense-color">{offsets ? t("Suggested transfer") : t("Still owes")}</small></div>
                                             </div>
                                             <div className="debt-payment">
                                                 <strong>{formatMoney(debt.amount, debt.currency)}</strong>
@@ -375,6 +395,9 @@ function TripBalanceModal({
                                                 <BalanceAvatar name={debt.toUserName} tone="in" />
                                                 <div><strong className="balance-tone-in">{debt.toUserName}</strong><small className="deposit-color">{t("Will receive")}</small></div>
                                             </div>
+                                            {offsets && <p className="balance-offset-note">{t("{payer} pays {recipient} on behalf of {member}.", {
+                                                payer: debt.fromUserName, recipient: debt.toUserName, member: debt.pathNames[1],
+                                            })}</p>}
                                             {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
                                                 <button
                                                     type="button"
@@ -469,6 +492,13 @@ function TripBalanceModal({
                                                     <span>{t("Recorded")}{" "}{formatDate(item.createdAt || item.settledAt)}</span>
                                                     {item.respondedAt && <span>{t("Updated")}{" "}{formatDate(item.respondedAt)}</span>}
                                                 </div>
+                                                {item.debtPath?.length > 2 && paymentAllocation(item.debtPath,
+                                                    item.debtPath.map((id) => {
+                                                        const member = participants.find((person) => person.userId === id);
+                                                        return (id === item.fromUserId ? item.fromUserName : id === item.toUserId ? item.toUserName : null)
+                                                            || (member && [member.firstName, member.lastName].filter(Boolean).join(" "))
+                                                            || t("Former participant");
+                                                    }), item.amount, item.currency)}
                                                 {item.note && <p className="payment-note">{t("Note:")}{" "}{item.note}</p>}
                                                 {item.rejectionReason && <p className="rejection-note">{t("Reason:")}{" "}{item.rejectionReason}</p>}
 
@@ -518,6 +548,13 @@ function TripBalanceModal({
                         </div>
                     )}
 
+                    {action?.type === "allocation" && (
+                        <section className="balance-details-panel">
+                            {paymentAllocation(action.debt.debtPath, action.debt.pathNames, action.debt.amount, action.debt.currency)}
+                            <button type="button" onClick={() => setAction(null)}>{t("Back")}</button>
+                        </section>
+                    )}
+
                     {action?.type === "record" && (
                         <form className="payment-action-panel" onSubmit={submitRecord}>
                             <div>
@@ -535,6 +572,8 @@ function TripBalanceModal({
                                     required
                                 />
                             </label>
+                            {action.debt.debtPath.length > 2 && Number(amount) > 0 &&
+                                paymentAllocation(action.debt.debtPath, action.debt.pathNames, Number(amount), action.debt.currency)}
                             {action.availableAmount < Number(action.debt.amount) && (
                                 <p className="pending-amount-hint">
                                     {formatMoney(
@@ -573,7 +612,7 @@ function TripBalanceModal({
                                 <button type="button" onClick={() => setAction(null)}>{t("Back")}</button>
                             </div>
 
-                            <p className="balance-details-explanation">{t("This balance is calculated from all trip expenses and confirmed payments, then simplified across all members. The items below affected either person's trip balance; they are not a one-to-one allocation of this debt.")}</p>
+                            <p className="balance-details-explanation">{t("These are related expenses and confirmed payments for the selected members.")}</p>
 
                             {detailsLoading ? (
                                 <div className="balance-message">{t("Loading balance details…")}</div>
