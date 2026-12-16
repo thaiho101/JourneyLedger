@@ -2233,7 +2233,7 @@ tbody tr:nth-child(even) {
 
 .balance-report-dialog[open] {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 0.75rem;
 }
 
@@ -2243,6 +2243,8 @@ tbody tr:nth-child(even) {
 
 .balance-report-dialog header {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     align-items: center;
     justify-content: space-between;
 }
@@ -2269,13 +2271,6 @@ tbody tr:nth-child(even) {
     max-width: 100%;
     height: auto;
     margin-inline: auto;
-}
-
-.person-balance > label {
-    display: inline-flex;
-    gap: 0.5rem;
-    align-items: center;
-    margin: 0 1rem 0.75rem 0;
 }
 
 .person-balance-timeline {
@@ -2346,6 +2341,17 @@ tbody tr:nth-child(even) {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    max-width: 100%;
+}
+
+.balance-report-filters label > span {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.balance-report-filters label > :is(select, input) {
+    width: auto;
+    min-width: 0;
 }
 
 .debt-person small.expense-color { color: var(--money-out); }
@@ -2446,4 +2452,103 @@ tbody tr:nth-child(even) {
 .person-balance .person-balance-back:focus-visible {
     outline: 2px solid #1675bf;
     outline-offset: 2px;
+}
+
+.person-balance-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.person-balance-card .person-balance-summary {
+    flex: 1 1 17rem;
+    min-width: 0;
+}
+
+.person-balance-card .person-balance-activity {
+    margin-inline-start: auto;
+    border: 1px solid #c7e3f9;
+    background: #edf7ff;
+    color: #135d99;
+    font-weight: 700;
+}
+
+.person-balance-card .person-balance-activity:hover {
+    background: #dcefff;
+}
+
+.balance-report .balance-pdf-action {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 38px;
+    padding: 0.35rem 0.75rem;
+    border: 1px solid #fecdd3;
+    border-radius: 999px;
+    background: transparent;
+    color: #9f1239;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.balance-report .balance-pdf-action:hover:not(:disabled) {
+    background: #fff1f2;
+}
+
+.balance-report .balance-pdf-action:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.balance-pdf-icon {
+    position: relative;
+    width: 20px;
+    height: 23px;
+    flex: 0 0 20px;
+}
+
+.balance-pdf-paper {
+    position: absolute;
+    inset: 0 1px 1px 3px;
+    border: 1px solid #dc9bac;
+    border-radius: 2px;
+    background: #fff;
+    clip-path: polygon(0 0, 63% 0, 100% 30%, 100% 100%, 0 100%);
+}
+
+.balance-pdf-paper::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: 6px;
+    height: 6px;
+    background: #e87992;
+}
+
+.balance-pdf-badge {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    border-radius: 2px;
+    padding: 1px 2px;
+    background: #be123c;
+    color: #fff;
+    font-size: 8px;
+    line-height: 1;
+}
+
+.balance-pdf-icon .balance-pdf-arrow {
+    position: absolute;
+    right: -3px;
+    bottom: -1px;
+    width: 13px;
+    height: 13px;
+    padding: 1px;
+    border-radius: 3px;
+    background: #15803d;
+    color: #fff;
 }
