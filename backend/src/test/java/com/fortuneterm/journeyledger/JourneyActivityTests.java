@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fortuneterm.journeyledger.dto.CreateTransactionRequest;
 import com.fortuneterm.journeyledger.dto.ShareJourneyRequest;
+import com.fortuneterm.journeyledger.dto.TransactionSplitRequest;
+import com.fortuneterm.journeyledger.dto.TransactionSplitResponse;
 import com.fortuneterm.journeyledger.dto.UpdateJourneyPermissionRequest;
 import com.fortuneterm.journeyledger.dto.UpdateTransactionRequest;
 import com.fortuneterm.journeyledger.entity.Journey;
@@ -23,12 +26,14 @@ import com.fortuneterm.journeyledger.entity.TransactionHistory;
 import com.fortuneterm.journeyledger.entity.User;
 import com.fortuneterm.journeyledger.enums.Currency;
 import com.fortuneterm.journeyledger.enums.JourneyPermission;
+import com.fortuneterm.journeyledger.enums.SplitType;
 import com.fortuneterm.journeyledger.enums.TransactionCategory;
 import com.fortuneterm.journeyledger.enums.TransactionType;
 import com.fortuneterm.journeyledger.exception.InvalidCredentialsException;
 import com.fortuneterm.journeyledger.repository.AppNotificationRepository;
 import com.fortuneterm.journeyledger.repository.JourneyRepository;
 import com.fortuneterm.journeyledger.repository.UserRepository;
+import com.fortuneterm.journeyledger.service.JourneyBalanceService;
 import com.fortuneterm.journeyledger.service.JourneyShareService;
 import com.fortuneterm.journeyledger.service.TransactionService;
 
@@ -40,6 +45,7 @@ class JourneyActivityTests {
     @Autowired private AppNotificationRepository notifications;
     @Autowired private JourneyShareService shares;
     @Autowired private TransactionService transactions;
+    @Autowired private JourneyBalanceService balances;
 
     @Test
     void recordsDateOnlyChangesAndDeletionAndChecksCurrentAccess() {
@@ -114,6 +120,60 @@ class JourneyActivityTests {
         assertThat(shares.getShareSuggestions(journey(editor).getId(), "", auth(editor))).isEmpty();
         assertThrows(InvalidCredentialsException.class,
                 () -> shares.getShareSuggestions(next.getId(), "", auth(reader)));
+    }
+
+    @Test
+    void recordsSplitPaymentsAndRemovesDebtWhenEveryonePaidTheirShare() {
+        User owner = user("Owner");
+        User guest = user("Guest");
+        Journey journey = journey(owner);
+        share(journey, owner, guest, JourneyPermission.READ);
+
+        TransactionSplitRequest ownerPayment = new TransactionSplitRequest();
+        ownerPayment.setUserId(owner.getId());
+        ownerPayment.setPaidAmount(new BigDecimal("100001"));
+        TransactionSplitRequest guestPayment = new TransactionSplitRequest();
+        guestPayment.setUserId(guest.getId());
+        guestPayment.setPaidAmount(BigDecimal.ZERO);
+
+        CreateTransactionRequest create = new CreateTransactionRequest();
+        create.setAmount(new BigDecimal("100001"));
+        create.setCurrency(Currency.VND);
+        create.setDescription("Nước mía");
+        create.setCategory(TransactionCategory.FOOD);
+        create.setType(TransactionType.EXPENSE);
+        create.setTransactionDate(LocalDateTime.of(2026, 1, 2, 12, 0));
+        create.setSplitType(SplitType.EQUAL);
+        create.setSplits(List.of(ownerPayment, guestPayment));
+        var result = transactions.createTransaction(journey.getId(), create, auth(owner));
+
+        var saved = transactions.getTransactionById(journey.getId(), result.getId(), auth(guest));
+        assertThat(saved.getSplits()).extracting(TransactionSplitResponse::getPaidAmount)
+                .usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .containsExactlyInAnyOrder(new BigDecimal("100001"), BigDecimal.ZERO);
+        assertThat(balances.getJourneyBalance(journey.getId(), auth(guest)).getDebts())
+                .singleElement().satisfies(debt -> {
+                    assertThat(debt.getFromUserId()).isEqualTo(guest.getId());
+                    assertThat(debt.getToUserId()).isEqualTo(owner.getId());
+                    assertThat(debt.getAmount()).isEqualByComparingTo("50000");
+                });
+
+        ownerPayment.setPaidAmount(null);
+        guestPayment.setPaidAmount(null);
+        UpdateTransactionRequest update = new UpdateTransactionRequest();
+        update.setAmount(create.getAmount());
+        update.setCurrency(create.getCurrency());
+        update.setDescription(create.getDescription());
+        update.setCategory(create.getCategory());
+        update.setType(create.getType());
+        update.setTransactionDate(create.getTransactionDate());
+        update.setSplitType(SplitType.SELF_PAID);
+        update.setSplits(List.of(ownerPayment, guestPayment));
+        var updated = transactions.updateTransaction(journey.getId(), result.getId(), auth(owner), update);
+
+        assertThat(updated.getSplitType()).isEqualTo(SplitType.SELF_PAID);
+        assertThat(updated.getSplits()).hasSize(2);
+        assertThat(balances.getJourneyBalance(journey.getId(), auth(guest)).getDebts()).isEmpty();
     }
 
     private User user(String name) {

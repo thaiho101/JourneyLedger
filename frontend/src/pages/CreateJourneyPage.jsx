@@ -1,3 +1,5 @@
+import { countryName } from "../i18n/language";
+import { t } from "../i18n/language";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { createJourney } from "../services/journeyService";
@@ -31,14 +33,14 @@ function CreateJourneyPage() {
             console.log(data);
 
             if (data) {
-                alert("🎉 Congratulations! New journey created successfully!")
+                alert(t("🎉 Congratulations! New journey created successfully!"))
                 navigate("/journeys");
                 return;
             }
 
         } catch (error) {
             console.log(error);
-            alert("❌ Error: Create journey failed! Please try again.");
+            alert(t("❌ Error: Create journey failed! Please try again."));
         }
 
 
@@ -123,39 +125,39 @@ function CreateJourneyPage() {
 
 
     return (
-        <AppLayout title="Create Journey">
+        <AppLayout title={t("Create Journey")}>
             <div className="page-container">
                 <div className="journey-form-card">
                     <form className="journey-form" onSubmit={handleCreateJourney}>
                         <div className="journey-form-grid">
                             <div className="journey-form-row full-width">
-                                <label>Journey Name</label>
+                                <label>{t("Journey Name")}</label>
                                 <input value={journeyName} onChange={(e) => setJourneyName(e.target.value)} type="text" />
                             </div>
 
                             <div className="journey-form-row">
-                                <label>Origin Country</label>
+                                <label>{t("Origin Country")}</label>
                                 <select value={originCountry} onChange={(e) => setOriginCountry(e.target.value)} type="text"> 
-                                    <option value="">Select origin country</option>
+                                    <option value="">{t("Select origin country")}</option>
                                     {
                                         countries.map((country) => (
-                                            <option key={country} value={country}>{country}</option>
+                                            <option key={country} value={country}>{countryName(country)}</option>
                                         ))
                                     }
                                 </select>
                             </div>
 
                             <div className="journey-form-row">
-                                <label>Destination Country</label>
+                                <label>{t("Destination Country")}</label>
                                 <select value={destinationCountry} onChange={handleDestinationChange} type="text">
-                                    <option value="">Select destination country</option>
+                                    <option value="">{t("Select destination country")}</option>
                                     {countries.map((country) => 
-                                    <option key={country} value={country}>{country}</option>)}
+                                    <option key={country} value={country}>{countryName(country)}</option>)}
                                 </select>
                             </div>
 
                             <div className="journey-form-row">
-                                <label>Default Currency</label>
+                                <label>{t("Default Currency")}</label>
                                 
                                 <select
                                 value={defaultCurrency}
@@ -170,12 +172,12 @@ function CreateJourneyPage() {
                             </div>
 
                             <div className="journey-form-row">
-                                <label>From</label>
+                                <label>{t("From")}</label>
                                 <input value={fromDate} onChange={(e) => setFromDate(e.target.value)} type="date" />
                             </div>
 
                             <div className="journey-form-row">
-                                <label>To</label>
+                                <label>{t("To")}</label>
                                 <input value={toDate} onChange={(e) => setToDate(e.target.value)} type="date" />
                             </div>
 
@@ -183,11 +185,9 @@ function CreateJourneyPage() {
                         
                         <div className="journey-form-actions">
 
-                            <button type='button' className="cancel-button" onClick={() => navigate("/journeys")}>Cancel</button>
+                            <button type='button' className="cancel-button" onClick={() => navigate("/journeys")}>{t("Cancel")}</button>
                             
-                            <button className="save-button" type='submit'>
-                                Save
-                            </button>
+                            <button className="save-button" type='submit'>{t("Save")}</button>
 
                         </div>
 

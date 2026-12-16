@@ -122,7 +122,7 @@ class JourneyBalanceServiceTest {
     }
 
     @Test
-    void getJourneyBalance_shouldIgnoreNonExpenseUnsplitAndTreatTransactions() {
+    void getJourneyBalance_shouldIgnoreNonExpenseUnsplitAndTreatPaidByHost() {
         Transaction deposit = createTransaction(
                 owner, "100.00", TransactionType.DEPOSIT, SplitType.EQUAL
         );
@@ -135,7 +135,6 @@ class JourneyBalanceServiceTest {
         Transaction treat = createTransaction(
                 owner, "90.00", TransactionType.EXPENSE, SplitType.TREAT
         );
-        addSplit(treat, user2, "90.00");
 
         prepareData(List.of(deposit, unsplit, treat), List.of());
 
@@ -143,6 +142,35 @@ class JourneyBalanceServiceTest {
                 .getJourneyBalance(10L, authentication);
 
         assertEquals(0, response.getDebts().size());
+    }
+
+    @Test
+    void getJourneyBalance_shouldPayThePersonWhoAdvancedForTheHost() {
+        Transaction treat = createTransaction(user2, "90.00", TransactionType.EXPENSE, SplitType.TREAT);
+        addSplit(treat, owner, "90.00");
+        prepareData(List.of(treat), List.of());
+
+        List<DebtResponse> debts = journeyBalanceService.getJourneyBalance(10L, authentication).getDebts();
+
+        assertEquals(1, debts.size());
+        assertDebt(debts.get(0), owner, user2, "90.00");
+    }
+
+    @Test
+    void getJourneyBalance_shouldOnlyCountTheShareAdvancedByAnotherMember() {
+        Transaction expense = createTransaction(null, "90.00", TransactionType.EXPENSE, SplitType.EQUAL);
+        addSplit(expense, owner, "30.00");
+        addSplit(expense, user2, "30.00");
+        addSplit(expense, user3, "30.00");
+        expense.getSplits().get(0).setPaidAmount(new BigDecimal("30.00"));
+        expense.getSplits().get(1).setPaidAmount(new BigDecimal("60.00"));
+        expense.getSplits().get(2).setPaidAmount(BigDecimal.ZERO);
+        prepareData(List.of(expense), List.of());
+
+        List<DebtResponse> debts = journeyBalanceService.getJourneyBalance(10L, authentication).getDebts();
+
+        assertEquals(1, debts.size());
+        assertDebt(debts.get(0), user3, user2, "30.00");
     }
 
     @Test

@@ -1,3 +1,5 @@
+import { formatMoney } from "../utils/money";
+import { getLocale, t } from "../i18n/language";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -37,9 +39,7 @@ function parseLocalDate(dateString) {
 function formatJourneyDate(dateString) {
     if (!dateString) return "";
     const date = parseLocalDate(dateString);
-    const month = date.toLocaleString("en-US", { month: "short" }).toUpperCase();
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${month} ${day}, ${date.getFullYear()}`;
+    return date.toLocaleDateString(getLocale(), { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function checkJourneyStatus(fromDateStr, toDateStr) {
@@ -50,7 +50,7 @@ function checkJourneyStatus(fromDateStr, toDateStr) {
     const lastDate = parseLocalDate(toDateStr);
     lastDate.setHours(0, 0, 0, 0);
 
-    if (lastDate < startDate) return "Invalid";
+    if (lastDate < startDate) return t("Invalid");
     if (startDate > today) return "Upcoming";
     if (today <= lastDate) return "Ongoing";
     return "Past";
@@ -78,12 +78,7 @@ function sortJourneys(journeyData) {
     });
 }
 
-function formatMoney(amount, currency) {
-    return `${Number(amount).toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    })} ${currency}`;
-}
+
 
 function JourneyPage() {
     const [journeys, setJourneys] = useState([]);
@@ -150,17 +145,17 @@ function JourneyPage() {
     }, [navigate]);
 
     async function handleDeleteJourney(journeyId) {
-        if (!confirm("🗑️ Are you sure you want to delete this journey?")) return;
+        if (!confirm(t("🗑️ Are you sure you want to delete this journey?"))) return;
         try {
             await deleteJourney(journeyId);
             setJourneys((current) => current.filter((journey) => journey.id !== journeyId));
             setBalanceSummaries((current) =>
                 current.filter((summary) => summary.journeyId !== journeyId)
             );
-            alert("✅ Journey deleted successfully!");
+            alert(t("✅ Journey deleted successfully!"));
         } catch (error) {
             console.error(error);
-            alert("❌ Delete failed! Please try again.");
+            alert(t("❌ Delete failed! Please try again."));
         }
     }
 
@@ -182,7 +177,7 @@ function JourneyPage() {
         if (!summary?.hasSplitActivity) {
             return {
                 statusClass: "empty",
-                statusText: "No shared expenses",
+                statusText: t("No shared expenses"),
                 StatusIcon: FaReceipt,
                 canViewBalance: false,
             };
@@ -198,37 +193,35 @@ function JourneyPage() {
 
         let statusClass = summary.unsettledBalanceCount > 0 ? "multiple" : "settled";
         let statusText = summary.unsettledBalanceCount > 0
-            ? `${summary.unsettledBalanceCount} unsettled balance${
-                summary.unsettledBalanceCount === 1 ? "" : "s"
-            } in this trip`
-            : "Everyone is settled up";
+            ? t(summary.unsettledBalanceCount === 1 ? "{count} unsettled balance in this trip" : "{count} unsettled balances in this trip",
+                { count: summary.unsettledBalanceCount })
+            : t("Everyone is settled up");
         let StatusIcon = summary.unsettledBalanceCount > 0 ? FaUsers : FaCheckCircle;
 
         if (pendingBalances.length === 1) {
             statusClass = "pending";
-            statusText = `${formatMoney(
-                pendingBalances[0].pendingSentAmount,
-                pendingBalances[0].currency
-            )} awaiting confirmation`;
+            statusText = t("{amount} awaiting confirmation", {
+                amount: formatMoney(pendingBalances[0].pendingSentAmount, pendingBalances[0].currency),
+            });
             StatusIcon = FaClock;
         } else if (pendingBalances.length > 1) {
             statusClass = "pending";
-            statusText = `${summary.myPendingPaymentCount} payments awaiting confirmation`;
+            statusText = t("{count} payments awaiting confirmation", { count: summary.myPendingPaymentCount });
             StatusIcon = FaClock;
         } else if (activeBalances.length === 1) {
             const balance = activeBalances[0];
             if (Number(balance.amountOwed) > 0) {
                 statusClass = "owes";
-                statusText = `You owe ${formatMoney(balance.amountOwed, balance.currency)}`;
+                statusText = t("You owe {amount}", { amount: formatMoney(balance.amountOwed, balance.currency) });
                 StatusIcon = FaMoneyBillWave;
             } else {
                 statusClass = "receivable";
-                statusText = `You are owed ${formatMoney(balance.amountReceivable, balance.currency)}`;
+                statusText = t("You are owed {amount}", { amount: formatMoney(balance.amountReceivable, balance.currency) });
                 StatusIcon = FaHandHoldingUsd;
             }
         } else if (activeBalances.length > 1) {
             statusClass = "multiple";
-            statusText = `You have balances in ${activeBalances.length} currencies`;
+            statusText = t("You have balances in {count} currencies", { count: activeBalances.length });
             StatusIcon = FaUsers;
         }
 
@@ -250,8 +243,7 @@ function JourneyPage() {
                     <strong>{statusText}</strong>
                 </span>
                 {canViewBalance && (
-                    <span className="journey-balance-link">
-                        View balance <FaArrowRight aria-hidden="true" />
+                    <span className="journey-balance-link">{t("View balance")}{" "}<FaArrowRight aria-hidden="true" />
                     </span>
                 )}
             </>
@@ -303,7 +295,7 @@ function JourneyPage() {
                                     title={`${summary.awaitingMyConfirmationCount} payment${
                                         summary.awaitingMyConfirmationCount === 1 ? "" : "s"
                                     } awaiting your confirmation`}
-                                    aria-label="Open payments awaiting your confirmation"
+                                    aria-label={t("Open payments awaiting your confirmation")}
                                     onClick={(event) => {
                                         event.stopPropagation();
                                         openTransactions(journey, shared, "history");
@@ -327,8 +319,8 @@ function JourneyPage() {
                         <div className="journey-total-days">
                             <FaCartFlatbedSuitcase />
                             {hasValidDates
-                                ? `${totalDays} ${totalDays === 1 ? "day" : "days"}`
-                                : "End date must be after start date"}
+                                ? `${totalDays} ${totalDays === 1 ? t("day") : t("days")}`
+                                : t("End date must be after start date")}
                         </div>
                         {!shared && journey.shared && (
                             <div
@@ -338,8 +330,8 @@ function JourneyPage() {
                                     navigate(`/journeys/${journeyId}/shares`);
                                 }}
                             >
-                                <FaShareNodes /> Shared with {journey.sharedUserCount}{" "}
-                                {journey.sharedUserCount === 1 ? "person" : "people"}
+                                <FaShareNodes />{" "}{t("Shared with")}{" "}{journey.sharedUserCount}{" "}
+                                {journey.sharedUserCount === 1 ? t("person") : t("people")}
                             </div>
                         )}
                     </div>
@@ -347,10 +339,10 @@ function JourneyPage() {
                     {shared && (
                         <div className="shared-journey-info">
                             <span className="shared-by">
-                                <FaUserGroup /> Shared by: {journey.ownerEmail}
+                                <FaUserGroup />{" "}{t("Shared by:")}{" "}{journey.ownerEmail}
                             </span>
                             <span className={`permission-badge ${journey.permission.toLowerCase()}`}>
-                                {journey.permission === "READ" ? "READ ONLY" : "CAN EDIT"}
+                                {journey.permission === "READ" ? t("READ ONLY") : t("CAN EDIT")}
                             </span>
                         </div>
                     )}
@@ -364,11 +356,11 @@ function JourneyPage() {
                                         <button className="share-button" onClick={(event) => {
                                             event.stopPropagation();
                                             navigate(`/journeys/${journeyId}/shares`);
-                                        }}><FaShareNodes /> Share</button>
+                                        }}><FaShareNodes />{" "}{t("Share")}</button>
                                         <button className="btn-primary edit-button" onClick={(event) => {
                                             event.stopPropagation();
                                             navigate(`/journeys/${journeyId}/edit`);
-                                        }}><FaPen /> Edit</button>
+                                        }}><FaPen />{" "}{t("Edit")}</button>
                                         <button className="btn-danger" onClick={(event) => {
                                             event.stopPropagation();
                                             handleDeleteJourney(journeyId);
@@ -395,25 +387,24 @@ function JourneyPage() {
             className="create-journey-bttn"
             onClick={() => navigate("/journeys/createjourney")}
         >
-            <FaPlus aria-hidden="true" /> New Journey
-        </button>
+            <FaPlus aria-hidden="true" />{" "}{t("New Journey")}</button>
     );
 
     return (
-        <AppLayout title="My Journeys" mobileTitleActions={newJourneyButton}>
+        <AppLayout title={t("My Journeys")} mobileTitleActions={newJourneyButton}>
             <div className="page-container">
                 <div className="journey-toolbar">
                     {newJourneyButton}
 
-                    <div className="journey-filters" aria-label="Filter journeys by status">
+                    <div className="journey-filters" aria-label={t("Filter journeys by status")}>
                         {["All", "Ongoing", "Upcoming", "Past"].map((filter) => (
                             <button
-                                key={filter}
+                                key={t(filter)}
                                 type="button"
                                 className={activeFilter === filter ? "active" : ""}
                                 onClick={() => setActiveFilter(filter)}
                             >
-                                {filter}
+                                {t(filter)}
                                 <span>{filterCounts[filter]}</span>
                             </button>
                         ))}
@@ -426,13 +417,13 @@ function JourneyPage() {
                     </div>
                 ) : (
                     <div className="journey-empty-state">
-                        No {activeFilter === "All" ? "" : `${activeFilter.toLowerCase()} `}journeys.
+                        {t("There are no journeys matching this filter.")}
                     </div>
                 )}
 
                 {sharedJourneys.length > 0 && (
                     <>
-                        <h2 className="journey-section-title">Shared With Me</h2>
+                        <h2 className="journey-section-title">{t("Shared With Me")}</h2>
                         {filterJourneys(sharedJourneys).length > 0 ? (
                             <div className="journey-list">
                                 {filterJourneys(sharedJourneys).map(
@@ -441,9 +432,7 @@ function JourneyPage() {
                             </div>
                         ) : (
                             <div className="journey-empty-state">
-                                No shared {activeFilter === "All"
-                                    ? ""
-                                    : `${activeFilter.toLowerCase()} `}journeys.
+                                {t("No shared journeys match this filter.")}
                             </div>
                         )}
                     </>

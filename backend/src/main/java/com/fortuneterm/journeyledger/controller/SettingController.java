@@ -2,6 +2,7 @@ package com.fortuneterm.journeyledger.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,6 +14,8 @@ import com.fortuneterm.journeyledger.service.SettingsService;
 import lombok.RequiredArgsConstructor;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 @RestController
 @RequestMapping("/api/settings")
@@ -20,6 +23,19 @@ import jakarta.validation.Valid;
 public class SettingController {
 
     private final SettingsService settingsService;
+    public record LanguagePreference(@NotNull @Pattern(regexp = "en|vi") String language) {}
+
+    @GetMapping("/language")
+    public LanguagePreference language(Authentication authentication) {
+        return new LanguagePreference(settingsService.language(authentication));
+    }
+
+    @PutMapping("/language")
+    public ResponseEntity<Void> language(@Valid @RequestBody LanguagePreference preference, Authentication authentication) {
+        settingsService.updateLanguage(preference.language(), authentication);
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/password")
     public ResponseEntity<String> changePassword(@Valid @RequestBody ChangePasswordRequest req, Authentication authentication) {
         settingsService.changePassword(req, authentication);

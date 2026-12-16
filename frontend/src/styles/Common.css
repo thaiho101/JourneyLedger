@@ -1,3 +1,9 @@
+:root {
+    --money-in: #008000;
+    --money-out: #b54a23;
+    --money-zero: #64748b;
+}
+
 .page-container {
   /* max-width: 1200px; */
   margin: 0 auto;
@@ -157,12 +163,12 @@ button:hover {
 
 .totalDeposit,
 .deposit-color {
-    color: green;
+    color: var(--money-in);
 }
 
 .totalExpense,
 .expense-color {
-    color: rgb(253, 121, 73);
+    color: var(--money-out);
 }
 
 .journey-route {

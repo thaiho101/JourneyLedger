@@ -1,3 +1,5 @@
+import { t } from "../i18n/language";
+import { formatMoney } from "../utils/money";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FaHistory } from "react-icons/fa";
@@ -14,9 +16,12 @@ function amountColor(type) {
     return type === "DEPOSIT" ? "deposit-color" : type === "EXPENSE" ? "expense-color" : "";
 }
 
-function displayHistoryValue(field, value, formatDate) {
+function displayHistoryValue(field, value, formatDate, currency) {
     if (value == null || value === "") return "—";
-    return field === "Date" ? formatDate(value) : value;
+    if (field === "Date") return formatDate(value);
+    if (field === "Category" && value === "FOOD") return t("Food & Drinks");
+    if (field === "Amount" && currency) return formatMoney(value, currency);
+    return value;
 }
 
 function HistoryEntry({ entry, formatDate, aggregate }) {
@@ -32,7 +37,7 @@ function HistoryEntry({ entry, formatDate, aggregate }) {
             <p className="transaction-history-event">
                 <Icon aria-hidden="true" />{" "}
                 <strong className="transaction-history-actor">{actorName}</strong>
-                {" "}{verb} {aggregate ? snapshot.Description || "a transaction" : "this transaction"}
+                {" "}{t(verb)} {aggregate ? snapshot.Description || t("a transaction") : t("this transaction")}
             </p>
             <div className="transaction-history-meta">
                 <time dateTime={occurredAt}>{formatDate(occurredAt)}</time>
@@ -40,27 +45,26 @@ function HistoryEntry({ entry, formatDate, aggregate }) {
                     <span>
                         {snapshot.Amount != null && snapshot.Currency && (
                             <><strong className={amountColor(snapshot.Type)}>
-                                {snapshot.Amount} {snapshot.Currency}
+                                {formatMoney(snapshot.Amount, snapshot.Currency)}
                             </strong>{" · "}</>
-                        )}
-                        Transaction #{entry.transactionId}
+                        )}{t("Transaction #")}{entry.transactionId}
                     </span>
                 )}
             </div>
             {changes.length > 0 && <dl className="transaction-history-changes">
                 {changes.map(([field, value]) => (
                     <div key={field}>
-                        <dt>{field}</dt>
+                        <dt>{t(field)}</dt>
                         <dd className="transaction-history-before">
-                            <span>Before</span>
+                            <span>{t("Before")}</span>
                             <div className={field === "Amount" ? amountColor(previousValues?.Type) : undefined}>
-                                {displayHistoryValue(field, previousValues?.[field], formatDate)}
+                                {displayHistoryValue(field, previousValues?.[field], formatDate, previousValues?.Currency)}
                             </div>
                         </dd>
                         <dd>
-                            <span>After</span>
+                            <span>{t("After")}</span>
                             <strong className={field === "Amount" ? amountColor(snapshot.Type) : undefined}>
-                                {displayHistoryValue(field, value, formatDate)}
+                                {displayHistoryValue(field, value, formatDate, snapshot.Currency)}
                             </strong>
                         </dd>
                     </div>
@@ -95,8 +99,8 @@ export default function TransactionHistoryDialog({ journeyId, target, formatDate
     const message = history?.deletionMessage || target.message;
     const deletion = !aggregate && entries?.find((entry) => entry.action === "DELETED");
     const snapshot = deletion?.previousValues;
-    const title = deletion || history?.deletionMessage || target.deleted ? "Deleted transaction"
-        : target.missing ? "Transaction unavailable" : "Transaction history";
+    const title = deletion || history?.deletionMessage || target.deleted ? t("Deleted transaction")
+        : target.missing ? t("Transaction unavailable") : t("Transaction history");
 
     const loadingMore = before != null && before === history?.nextBefore && !error;
     const list = entries?.length > 0 && (
@@ -115,29 +119,29 @@ export default function TransactionHistoryDialog({ journeyId, target, formatDate
                     <FaHistory className="transaction-history-inline-icon" aria-hidden="true" />
                     {title}
                 </h2>
-                <button type="button" aria-label="Close history" onClick={() => dialogRef.current.close()}>×</button>
+                <button type="button" aria-label={t("Close history")} onClick={() => dialogRef.current.close()}>×</button>
             </header>
-            {aggregate && <p className="transaction-history-scope">All transactions</p>}
+            {aggregate && <p className="transaction-history-scope">{t("All transactions")}</p>}
             {!aggregate && !deletion && entries?.[0]?.currentValues?.Description && (
                 <p className="transaction-history-scope">{entries[0].currentValues.Description}</p>
             )}
             {snapshot && <section className="transaction-history-summary">
-                <strong>{snapshot.Description || "Transaction"} · <span className={amountColor(snapshot.Type)}>
-                    {snapshot.Amount} {snapshot.Currency}
+                <strong>{snapshot.Description || t("Transaction")} · <span className={amountColor(snapshot.Type)}>
+                    {formatMoney(snapshot.Amount, snapshot.Currency)}
                 </span></strong>
-                <p>Deleted by {deletion.actorName}</p>
+                <p>{t("Deleted by")}{" "}{deletion.actorName}</p>
                 <p>{formatDate(deletion.occurredAt)}</p>
             </section>}
-            {!snapshot && message && <p>{message}</p>}
-            {error && <p role="alert">{error}</p>}
-            {entries === null && !error && <p role="status">Loading history…</p>}
+            {!snapshot && message && <p>{t(message)}</p>}
+            {error && <p role="alert">{t(error)}</p>}
+            {entries === null && !error && <p role="status">{t("Loading history…")}</p>}
             {entries?.length === 0 && <p>{aggregate
-                ? "No transaction history has been recorded for this journey."
-                : "No history was recorded for this transaction."}</p>}
-            {deletion && list ? <details><summary>View history</summary>{list}</details> : list}
+                ? t("No transaction history has been recorded for this journey.")
+                : t("No history was recorded for this transaction.")}</p>}
+            {deletion && list ? <details><summary>{t("View history")}</summary>{list}</details> : list}
             {history?.nextBefore != null && !error && (
                 <button type="button" disabled={loadingMore} onClick={() => setBefore(history.nextBefore)}>
-                    {loadingMore ? "Loading…" : "Load more"}
+                    {loadingMore ? t("Loading…") : t("Load more")}
                 </button>
             )}
         </dialog>, document.body

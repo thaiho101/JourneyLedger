@@ -43,4 +43,6 @@ public class TransactionSplit {
 
     @Column(name = "share_amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal shareAmount;
+    @Column(name = "paid_amount", precision = 15, scale = 2)
+    private BigDecimal paidAmount;
 }

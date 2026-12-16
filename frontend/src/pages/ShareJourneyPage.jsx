@@ -1,3 +1,4 @@
+import { t } from "../i18n/language";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -39,7 +40,7 @@ function ShareJourneyPage() {
                 setShares(data);
             } catch (error) {
                 console.error(error);
-                setErrorMessage("Unable to load shared users.");
+                setErrorMessage(t("Unable to load shared users."));
             } finally {
                 setLoading(false);
             }
@@ -70,7 +71,7 @@ function ShareJourneyPage() {
         const trimmedEmail = email.trim();
 
         if (!trimmedEmail) {
-            setErrorMessage("Please enter an email address.");
+            setErrorMessage(t("Please enter an email address."));
             return;
         }
 
@@ -94,10 +95,10 @@ function ShareJourneyPage() {
             setShowSuggestions(false);
             setSuggestions([]);
             setPermission("READ");
-            setSuccessMessage("Journey shared successfully.");
+            setSuccessMessage(t("Journey shared successfully."));
         } catch (error) {
             console.error(error);
-            setErrorMessage("Unable to share this journey. Please check the email address and try again.");
+            setErrorMessage(t("Unable to share this journey. Please check the email address and try again."));
         } finally {
             setSubmitting(false);
         }
@@ -122,16 +123,16 @@ function ShareJourneyPage() {
                 )
             );
 
-            setSuccessMessage("Permission updated successfully.");
+            setSuccessMessage(t("Permission updated successfully."));
         } catch (error) {
             console.error(error);
-            setErrorMessage("Unable to update permission.");
+            setErrorMessage(t("Unable to update permission."));
         }
     }
 
     async function handleRemoveShare(userId, sharedEmail) {
         const confirmed = window.confirm(
-            `Remove access for ${sharedEmail}?`
+            t("Remove access for {email}?", { email: sharedEmail })
         );
 
         if (!confirmed) {
@@ -150,24 +151,21 @@ function ShareJourneyPage() {
                 )
             );
 
-            setSuccessMessage("Shared access removed.");
+            setSuccessMessage(t("Shared access removed."));
         } catch (error) {
             console.error(error);
-            setErrorMessage("Unable to remove shared access.");
+            setErrorMessage(t("Unable to remove shared access."));
         }
     }
 
     return (
-        <AppLayout title={<span className="share-page-title">Share Journey</span>} showBackButton>
+        <AppLayout title={<span className="share-page-title">{t("Share Journey")}</span>} showBackButton>
             <div className="share-page-container">
                 <section className="share-form-card">
                     <div className="share-form-header">
-                        <h2>Share this journey</h2>
+                        <h2>{t("Share this journey")}</h2>
 
-                        <p>
-                            Invite another registered user using their
-                            email address.
-                        </p>
+                        <p>{t("Invite another registered user using their email address.")}</p>
                     </div>
 
                     <form
@@ -181,9 +179,7 @@ function ShareJourneyPage() {
                             onKeyDown={(event) => {
                                 if (event.key === "Escape") setShowSuggestions(false);
                             }}>
-                            <label htmlFor="shared-user-email">
-                                Email address
-                            </label>
+                            <label htmlFor="shared-user-email">{t("Email address")}</label>
 
                             <input
                                 id="shared-user-email"
@@ -200,7 +196,7 @@ function ShareJourneyPage() {
                                 required
                             />
                             {showSuggestions && suggestions.length > 0 && (
-                                <ul className="share-email-suggestions" aria-label="Previously invited people">
+                                <ul className="share-email-suggestions" aria-label={t("Previously invited people")}>
                                     {suggestions.map((person) => (
                                         <li key={person.id}>
                                             <button type="button" onClick={() => {
@@ -218,9 +214,7 @@ function ShareJourneyPage() {
                         </div>
 
                         <div className="share-form-group">
-                            <label htmlFor="journey-permission">
-                                Permission
-                            </label>
+                            <label htmlFor="journey-permission">{t("Permission")}</label>
 
                             <select
                                 id="journey-permission"
@@ -229,13 +223,9 @@ function ShareJourneyPage() {
                                     setPermission(event.target.value)
                                 }
                             >
-                                <option value="READ">
-                                    Read only
-                                </option>
+                                <option value="READ">{t("Read only")}</option>
 
-                                <option value="EDIT">
-                                    Can edit transactions
-                                </option>
+                                <option value="EDIT">{t("Can edit transactions")}</option>
                             </select>
                         </div>
 
@@ -246,7 +236,7 @@ function ShareJourneyPage() {
                         >
                             {submitting
                                 ? "Sharing..."
-                                : "Share Journey"}
+                                : t("Share Journey")}
                         </button>
                     </form>
 
@@ -266,11 +256,9 @@ function ShareJourneyPage() {
                 <section className="shared-users-card">
                     <div className="shared-users-header">
                         <div>
-                            <h2>People with access</h2>
+                            <h2>{t("People with access")}</h2>
 
-                            <p>
-                                Manage permissions or remove access.
-                            </p>
+                            <p>{t("Manage permissions or remove access.")}</p>
                         </div>
 
                         <span className="shared-user-count">
@@ -279,13 +267,9 @@ function ShareJourneyPage() {
                     </div>
 
                     {loading ? (
-                        <p className="shared-users-empty">
-                            Loading shared users...
-                        </p>
+                        <p className="shared-users-empty">{t("Loading shared users...")}</p>
                     ) : shares.length === 0 ? (
-                        <p className="shared-users-empty">
-                            This journey has not been shared yet.
-                        </p>
+                        <p className="shared-users-empty">{t("This journey has not been shared yet.")}</p>
                     ) : (
                         <div className="shared-users-list">
                             {shares.map((share) => (
@@ -305,9 +289,7 @@ function ShareJourneyPage() {
                                                 {share.email}
                                             </div>
 
-                                            <div className="shared-user-description">
-                                                Shared journey access
-                                            </div>
+                                            <div className="shared-user-description">{t("Shared journey access")}</div>
                                         </div>
                                     </div>
 
@@ -322,13 +304,9 @@ function ShareJourneyPage() {
                                                 )
                                             }
                                         >
-                                            <option value="READ">
-                                                Read only
-                                            </option>
+                                            <option value="READ">{t("Read only")}</option>
 
-                                            <option value="EDIT">
-                                                Can edit
-                                            </option>
+                                            <option value="EDIT">{t("Can edit")}</option>
                                         </select>
 
                                         <button
@@ -340,9 +318,7 @@ function ShareJourneyPage() {
                                                     share.email
                                                 )
                                             }
-                                        >
-                                            Remove
-                                        </button>
+                                        >{t("Remove")}</button>
                                     </div>
                                 </div>
                             ))}

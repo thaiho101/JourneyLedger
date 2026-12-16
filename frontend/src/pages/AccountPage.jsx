@@ -1,3 +1,4 @@
+import { t } from "../i18n/language";
 import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout";
 import { useNavigate } from "react-router-dom";
@@ -32,10 +33,10 @@ function AccountPage() {
 
     if (!user) {
         return (
-            <AppLayout title="Personal Information">
+            <AppLayout title={t("Personal Information")}>
                 <div className="page-container">
                     <div className="form-card">
-                        <p style={{ textAlign: "center", color: "#6b7280" }}>Loading user information...</p>
+                        <p style={{ textAlign: "center", color: "#6b7280" }}>{t("Loading user information...")}</p>
                     </div>
                 </div>
             </AppLayout>
@@ -43,27 +44,27 @@ function AccountPage() {
     }
 
     return (
-        <AppLayout title="Personal Information">
+        <AppLayout title={t("Personal Information")}>
             <div className="page-container">
                 <div className="form-card">
                     <div className="account-card">
                         <div className="account-row">
-                            <span className="account-label">First Name</span>
+                            <span className="account-label">{t("First Name")}</span>
                             <span className="account-value">{user.firstName}</span>
                         </div>
 
                         <div className="account-row">
-                            <span className="account-label">Last Name</span>
+                            <span className="account-label">{t("Last Name")}</span>
                             <span className="account-value">{user.lastName}</span>
                         </div>
 
                         <div className="account-row">
-                            <span className="account-label">Email</span>
+                            <span className="account-label">{t("Email")}</span>
                             <span className="account-value">{user.email}</span>
                         </div>
 
                         <div className="account-row">
-                            <span className="account-label">Preferred Currency</span>
+                            <span className="account-label">{t("Preferred Currency")}</span>
                             <span className="account-value">{user.preferredCurrency}</span>
                         </div>
                     </div>

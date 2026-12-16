@@ -1,3 +1,5 @@
+import { t } from "../i18n/language";
+import LanguagePicker from "../components/LanguagePicker";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaRegEye } from "react-icons/fa";
@@ -35,7 +37,7 @@ export default function PasswordResetPage({ reset = false }) {
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const validToken = /^[A-Za-z0-9_-]{43}$/.test(token);
-    const title = reset ? "Reset password" : "Forgot password";
+    const title = reset ? t("Reset password") : t("Forgot password");
 
     useEffect(() => {
         if (reset && window.location.hash) {
@@ -47,7 +49,7 @@ export default function PasswordResetPage({ reset = false }) {
         event.preventDefault();
         setError("");
         if (reset && (value !== confirmation || !value.trim() || new TextEncoder().encode(value).length > 72)) {
-            setError(value !== confirmation ? "Passwords must match." : "Use a password with 12 characters or more and at most 72 UTF-8 bytes.");
+            setError(value !== confirmation ? t("Passwords must match.") : t("Use a password with 12 characters or more and at most 72 UTF-8 bytes."));
             return;
         }
 
@@ -82,34 +84,35 @@ export default function PasswordResetPage({ reset = false }) {
                 </div>
             </div>
             <div className="auth-card">
+                <LanguagePicker />
                 <h2 className="auth-title">{title}</h2>
-                {message ? <p role="status">{message}</p> : reset && !validToken ? (
-                    <p role="alert">Open the link from your email or <Link to="/forgot-password">request a new link</Link>.</p>
+                {message ? <p role="status">{t(message)}</p> : reset && !validToken ? (
+                    <p role="alert">{t("Open the link from your email or")}{" "}<Link to="/forgot-password">{t("request a new link")}</Link>.</p>
                 ) : (
                     <form className="auth-form" onSubmit={submit}>
                         {reset ? (
                             <>
-                                <ResetPasswordField id="reset-value" label="New password"
+                                <ResetPasswordField id="reset-value" label={t("New password")}
                                     minLength={12} value={value} onChange={setValue} />
-                                <ResetPasswordField id="reset-confirmation" label="Confirm new password"
+                                <ResetPasswordField id="reset-confirmation" label={t("Confirm new password")}
                                     value={confirmation} onChange={setConfirmation} />
                             </>
                         ) : (
                             <div className="auth-form-group">
-                                <label htmlFor="reset-value">Email address</label>
+                                <label htmlFor="reset-value">{t("Email address")}</label>
                                 <div className="input-form-group">
                                     <input id="reset-value" type="email" autoComplete="email" maxLength={100}
                                         value={value} onChange={(event) => setValue(event.target.value)} required />
                                 </div>
                             </div>
                         )}
-                        {error && <p role="alert">{error}</p>}
+                        {error && <p role="alert">{t(error)}</p>}
                         <button className="btn-primary auth-submit" type="submit" disabled={busy}>
-                            {busy ? "Please wait…" : reset ? "Update password" : "Send reset link"}
+                            {busy ? t("Please wait…") : reset ? t("Update password") : t("Send reset link")}
                         </button>
                     </form>
                 )}
-                <div className="auth-footer"><Link className="custom-link" to="/login">Back to login</Link></div>
+                <div className="auth-footer"><Link className="custom-link" to="/login">{t("Back to login")}</Link></div>
             </div>
         </div>
     );

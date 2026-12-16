@@ -70,6 +70,7 @@ public class TransactionService {
         Transaction transaction = new Transaction();
         transaction.setJourney(journey);
         transaction.setCreatedBy(user);
+        validateCurrencyAmount(req.getAmount(), req.getCurrency());
         transaction.setAmount(req.getAmount());
         transaction.setDescription(req.getDescription());
         transaction.setCurrency(req.getCurrency());
@@ -77,7 +78,7 @@ public class TransactionService {
         transaction.setTransactionDate(req.getTransactionDate());
         transaction.setCategory(req.getCategory());
 
-        applySplitConfiguration(transaction,
+        transactionSplitService.applySplitConfiguration(transaction,
                                                         req.getPaidByUserId(),
                                                         req.getSplitType(),
                                                         req.getSplits(),
@@ -127,6 +128,10 @@ public class TransactionService {
         Transaction transaction = transactionRepository.findLockedByIdAndJourney(transactionId, journey).orElseThrow(() -> new TransactionNotFoundException("Transaction not found"));
         Map<String, String> before = snapshot(transaction);
 
+        boolean preserveLegacyShares = hasUnchangedLegacyShares(transaction, req);
+        if (transaction.getCurrency() != req.getCurrency() || transaction.getAmount().compareTo(req.getAmount()) != 0) {
+            validateCurrencyAmount(req.getAmount(), req.getCurrency());
+        }
         transaction.setAmount(req.getAmount());
         transaction.setDescription(req.getDescription());
         transaction.setCurrency(req.getCurrency());
@@ -134,13 +139,10 @@ public class TransactionService {
         transaction.setTransactionDate(req.getTransactionDate());
         transaction.setCategory(req.getCategory());
 
-        applySplitConfiguration(
-                                                        transaction,
-                                                        req.getPaidByUserId(),
-                                                        req.getSplitType(),
-                                                        req.getSplits(),
-                                                        user
-        );
+        if (!preserveLegacyShares) {
+            transactionSplitService.applySplitConfiguration(transaction, req.getPaidByUserId(),
+                    req.getSplitType(), req.getSplits(), user);
+        }
 
         Transaction savedTransaction = transactionRepository.save(transaction);
         Map<String, String> after = snapshot(savedTransaction);
@@ -196,26 +198,38 @@ public class TransactionService {
                 }).toList();
     }
 
-    private void applySplitConfiguration(Transaction transaction, Long payerId,
-                                         SplitType splitType, List<TransactionSplitRequest> splits, User actor) {
-        if (splitType != SplitType.TREAT) {
-            transactionSplitService.applySplitConfiguration(transaction, payerId, splitType, splits, actor);
-            return;
+    private boolean hasUnchangedLegacyShares(Transaction transaction, UpdateTransactionRequest request) {
+        SplitType type = transaction.getSplitType();
+        List<TransactionSplitRequest> requested = request.getSplits();
+        if (transaction.getCurrency() != Currency.VND || request.getCurrency() != Currency.VND
+                || request.getType() != transaction.getType() || request.getSplitType() != type
+                || (type != SplitType.EQUAL && type != SplitType.EXACT)
+                || transaction.getAmount().compareTo(request.getAmount()) != 0
+                || transaction.getPaidBy() == null
+                || !transaction.getPaidBy().getId().equals(request.getPaidByUserId())
+                || requested == null || requested.size() != transaction.getSplits().size()) {
+            return false;
         }
 
-        if (transaction.getType() != TransactionType.EXPENSE || payerId == null
-                || (splits != null && !splits.isEmpty())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Treat the group requires an expense and a payer, with no individual shares");
+        Map<Long, BigDecimal> shares = new java.util.HashMap<>();
+        transaction.getSplits().forEach(split -> shares.put(split.getUser().getId(), split.getShareAmount()));
+        if (shares.values().stream().noneMatch(amount -> amount.stripTrailingZeros().scale() > 0)) {
+            return false;
         }
+        for (TransactionSplitRequest participant : requested) {
+            BigDecimal existing = shares.remove(participant.getUserId());
+            if (existing == null || (type == SplitType.EXACT
+                    && (participant.getShareAmount() == null || existing.compareTo(participant.getShareAmount()) != 0))) {
+                return false;
+            }
+        }
+        return shares.isEmpty();
+    }
 
-        Journey journey = transaction.getJourney();
-        User payer = userRepository.findById(payerId)
-                .orElseThrow(() -> new UserNotFoundException("Payer not found"));
-        journeyShareService.validateReadAccess(journey, payer);
-        transactionSplitService.applySplitConfiguration(transaction, null, SplitType.NONE, List.of(), actor);
-        transaction.setPaidBy(payer);
-        transaction.setSplitType(SplitType.TREAT);
+    private void validateCurrencyAmount(BigDecimal amount, Currency currency) {
+        if (currency == Currency.VND && amount.stripTrailingZeros().scale() > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a whole amount in VND");
+        }
     }
 
     private TransactionResponse toResponse(Transaction transaction) {
@@ -262,6 +276,7 @@ public class TransactionService {
         response.setLastName(user.getLastName());
         response.setEmail(user.getEmail());
         response.setShareAmount(split.getShareAmount());
+        response.setPaidAmount(split.getPaidAmount());
 
         return response;
     }
@@ -315,7 +330,9 @@ public class TransactionService {
         values.put("Split amounts", transaction.getSplits().stream()
                 .sorted(java.util.Comparator.comparing(split -> split.getUser().getId()))
                 .map(split -> getFullName(split.getUser()) + " (#" + split.getUser().getId() + "): "
-                        + split.getShareAmount().stripTrailingZeros().toPlainString())
+                        + split.getShareAmount().stripTrailingZeros().toPlainString()
+                        + (split.getPaidAmount() == null ? "" : " (paid "
+                                + split.getPaidAmount().stripTrailingZeros().toPlainString() + ")"))
                 .collect(Collectors.joining(", ")));
         return values;
     }

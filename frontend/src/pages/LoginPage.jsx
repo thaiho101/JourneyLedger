@@ -1,3 +1,5 @@
+import { syncAccountLanguage, t } from "../i18n/language";
+import LanguagePicker from "../components/LanguagePicker";
 import { useState } from "react";
 import { login } from "../services/authService";
 import { useNavigate } from "react-router-dom";
@@ -30,6 +32,7 @@ function LoginPage() {
 
             if (data.token) {
                 localStorage.setItem('authToken', data.token);
+                await syncAccountLanguage().catch(() => {});
                 localStorage.setItem('firstName', data.firstName);
                 localStorage.setItem('lastName', data.lastName);
                 console.log("Token saved");
@@ -37,7 +40,7 @@ function LoginPage() {
             }
         } catch (error) {
             console.log(error);
-            alert("Your email or password is not correct! Please try again.")
+            alert(t("Your email or password is not correct! Please try again."))
         }
 
     }
@@ -46,28 +49,28 @@ function LoginPage() {
         <div className="auth-page">
             <div className="auth-logo-nav">
                 <div className="auth-logo">
-                    <img src="/logo/logo.png" alt="Journey Ledger Logo" className="logo-img" />
+                    <img src="/logo/logo.png" alt={t("Journey Ledger Logo")} className="logo-img" />
                     <p>Journey Ledger</p>
                 </div>
             </div>
             
             <div className="auth-card">
                 <div className="greeting-nav">
-                    <p className="greeting">WELCOME BACK!</p>
+                    <p className="greeting">{t("WELCOME BACK!")}</p>
                 </div>
-                <h2 className="auth-title">Login</h2>
+                <h2 className="auth-title">{t("Login")}</h2>
 
                 <form className="auth-form" onSubmit={handleLogin}>
                     <div className="auth-form-group">
-                        <label>Email address</label>
+                        <label>{t("Email address")}</label>
                         <div className="input-form-group">
                             <span className="input-icon"><MdOutlineMailOutline /></span>
-                            <input value={email} onChange={(e) => setEmail(e.target.value)} type='email' required placeholder="Enter email"/>
+                            <input value={email} onChange={(e) => setEmail(e.target.value)} type='email' required placeholder={t("Enter email")}/>
                         </div>
                     </div>
 
                     <div className="auth-form-group">
-                        <label>Password</label>
+                        <label>{t("Password")}</label>
                         <div className="input-form-group">
                             <div className="input-icon"><TbLockPassword /></div>
                             <input 
@@ -75,28 +78,25 @@ function LoginPage() {
                                 onChange={(e) => setPassword(e.target.value)} 
                                 type={showPassword ? 'text' : 'password'} 
                                 required 
-                                placeholder="Enter password"/>
+                                placeholder={t("Enter password")}/>
                             <div className="eye-icon" onClick={() => setShowPassword(!showPassword)}>
                                 {showPassword ? <PiEyeClosedDuotone /> : <FaRegEye />}
                             </div>
                         </div>
                     </div>
 
-                    <button className="btn-primary auth-submit" type='submit'>
-                        Login
-                    </button>
+                    <div className="auth-login-language"><LanguagePicker /></div>
+                    <button className="btn-primary auth-submit" type='submit'>{t("Login")}</button>
                 </form>
                 
                 <div className="auth-footer">
-                    <div className="auth-register">
-                        Don't have an account? {" "}
-                        <Link className="custom-link" to="/register">Register</Link>
+                    <div className="auth-register">{t("Don't have an account?")}{" "}{" "}
+                        <Link className="custom-link" to="/register">{t("Register")}</Link>
                     </div>
 
 
-                    <div className="auth-reset-password">
-                        Forgot your password? {" "}
-                        <Link className="custom-link" to="/forgot-password">Reset Password</Link>
+                    <div className="auth-reset-password">{t("Forgot your password?")}{" "}{" "}
+                        <Link className="custom-link" to="/forgot-password">{t("Reset Password")}</Link>
                     </div>
                 </div>
             </div>

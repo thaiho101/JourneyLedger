@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { getLanguage, subscribeLanguage } from "./i18n/language";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import PasswordResetPage from "./pages/PasswordResetPage";
 import LoginPage from "./pages/LoginPage";
@@ -13,6 +15,7 @@ import ShareJourneyPage from "./pages/ShareJourneyPage";
 import "./App.css";
 
 function App() {
+  useSyncExternalStore(subscribeLanguage, getLanguage);
   return (
     <BrowserRouter>
       <Routes>
