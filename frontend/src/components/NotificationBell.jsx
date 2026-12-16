@@ -1,3 +1,5 @@
+import { t } from "../i18n/language";
+import { formatMoney } from "../utils/money";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { FiBell, FiCheck, FiDollarSign, FiEdit2, FiFileText, FiTrash2, FiUserPlus, FiX } from "react-icons/fi";
@@ -15,9 +17,9 @@ async function request(path = "", body, signal) {
         signal,
     });
     if (response.status === 403 && path.endsWith("/read")) {
-        throw new Error("You no longer have access to this journey.");
+        throw new Error(t("You no longer have access to this journey."));
     }
-    if (!response.ok) throw new Error("Could not load notifications.");
+    if (!response.ok) throw new Error(t("Could not load notifications."));
     return response.status === 204 ? null : response.json();
 }
 
@@ -46,9 +48,9 @@ function notificationText(item, phrase) {
     return { actor: item.actor, detail: " shared this journey with you" };
 }
 
-function notificationDetail(item, detail) {
+function notificationDetail(item, detail, phrase) {
     if (item.paymentId != null && item.amount != null && item.currency) {
-        const amount = `${Number(item.amount).toFixed(2)} ${item.currency}`;
+        const amount = formatMoney(item.amount, item.currency);
         const outgoing = item.kind === "PAYMENT_CONFIRMED" || item.kind === "PAYMENT_REJECTED";
         const amountClass = outgoing ? "expense-color" : item.kind === "PAYMENT" ? "deposit-color" : undefined;
         const { prefix, suffix } = {
@@ -57,16 +59,33 @@ function notificationDetail(item, detail) {
             PAYMENT_REJECTED: { prefix: " rejected your ", suffix: " payment." },
             PAYMENT_CANCELLED: { prefix: " canceled their ", suffix: " payment." },
         }[item.kind] ?? {};
-        if (prefix) return <>{prefix}<strong className={amountClass}>{amount}</strong>{suffix}</>;
+        if (prefix) return <>{t(prefix)}<strong className={amountClass}>{amount}</strong>{t(suffix)}</>;
     }
-    if (!item.kind?.startsWith("TRANSACTION_")) return detail;
+    let translatedDetail = phrase && detail.startsWith(phrase)
+        ? t(phrase) + detail.slice(phrase.length)
+        : t(detail);
+    if (item.kind === "SHARE" || item.kind === "SHARE_MEMBER_ADDED") {
+        const prefix = ` shared ${item.journeyName}`;
+        if (detail.startsWith(prefix)) {
+            const tail = detail.slice(prefix.length);
+            if (tail.startsWith(" with you. ")) {
+                translatedDetail = t(" shared {journey} with you. ", { journey: item.journeyName })
+                    + t(tail.slice(" with you. ".length));
+            } else if (tail.startsWith(" with ")) {
+                translatedDetail = t(" shared {journey} with {person}", {
+                    journey: item.journeyName, person: tail.slice(" with ".length),
+                });
+            }
+        }
+    }
+    if (!item.kind?.startsWith("TRANSACTION_")) return translatedDetail;
 
     // Transaction messages end with the recorded amount and, for edits, the changed fields.
-    const parts = /^(.* · )([A-Z]{3} -?\d+(?:\.\d+)?)( · [^·]*)?$/s.exec(detail);
-    if (!parts) return detail;
+    const parts = /^(.* · )([A-Z]{3}) (-?\d+(?:\.\d+)?)( · [^·]*)?$/s.exec(translatedDetail);
+    if (!parts) return translatedDetail;
     const amountClass = item.transactionType === "DEPOSIT" ? "deposit-color"
         : item.transactionType === "EXPENSE" ? "expense-color" : undefined;
-    return <>{parts[1]}<strong className={amountClass}>{parts[2]}</strong>{parts[3]}</>;
+    return <>{parts[1]}<strong className={amountClass}>{formatMoney(parts[3], parts[2])}</strong>{parts[4]}</>;
 }
 
 export default function NotificationBell({ onActions }) {
@@ -158,10 +177,10 @@ export default function NotificationBell({ onActions }) {
                 <span className="notification-item-copy">
                     <Icon aria-hidden="true" className={`notification-event-icon notification-event-icon--${tone}`} />
                     {actor && <strong className="notification-actor">{actor}</strong>}
-                    {notificationDetail(item, detail)}
+                    {notificationDetail(item, detail, phrase)}
                 </span>
                 {payment && <span className="notification-review">
-                    {item.kind === "PAYMENT" ? "Review →" : "View payment →"}
+                    {item.kind === "PAYMENT" ? t("Review →") : t("View payment →")}
                 </span>}
             </button>
         );
@@ -188,7 +207,7 @@ export default function NotificationBell({ onActions }) {
                 {newCount > 0 && <span className="notification-new-count">{newCount > 99 ? "99+" : newCount}</span>}
                 {actions.length > 0 && <span className="notification-action-count">{actions.length}</span>}
             </button>
-            <dialog ref={dialog} className="notification-panel" aria-label="Notifications"
+            <dialog ref={dialog} className="notification-panel" aria-label={t("Notifications")}
                 onClick={(event) => {
                     if (event.target !== event.currentTarget) return;
 
@@ -200,29 +219,29 @@ export default function NotificationBell({ onActions }) {
                     if (outside) panel.close();
                 }}
                 onClose={() => trigger.current?.focus()}>
-                <header><strong>Notifications</strong>
-                    <button type="button" onClick={() => dialog.current.close()} aria-label="Close notifications">×</button>
+                <header><strong>{t("Notifications")}</strong>
+                    <button type="button" onClick={() => dialog.current.close()} aria-label={t("Close notifications")}>×</button>
                 </header>
-                {loading ? <p role="status">Loading notifications…</p> : (
+                {loading ? <p role="status">{t("Loading notifications…")}</p> : (
                     <>
-                        {error && <p role="alert">{error} <button type="button" onClick={() => void load(true)}>Retry</button></p>}
+                        {error && <p role="alert">{error} <button type="button" onClick={() => void load(true)}>{t("Retry")}</button></p>}
                         {actions.length > 0 && (
                             <section>
-                                <h2>Action needed · {actions.length}</h2>
+                                <h2>{t("Action needed ·")}{" "}{actions.length}</h2>
                                 {(showActions ? actions : actions.slice(0, 5)).map(renderItem)}
                                 {!showActions && actions.length > 5 && (
-                                    <button type="button" onClick={() => setShowActions(true)}>View all actions</button>
+                                    <button type="button" onClick={() => setShowActions(true)}>{t("View all actions")}</button>
                                 )}
                             </section>
                         )}
                         <section>
-                            <h2>Recent updates</h2>
-                            {updates.length === 0 && <p>No recent updates.</p>}
+                            <h2>{t("Recent updates")}</h2>
+                            {updates.length === 0 && <p>{t("No recent updates.")}</p>}
                             {updates.slice(0, 5).map(renderItem)}
                         </section>
                         {updates.length > 5 && (
-                            showPrevious ? <section><h2>Previous notifications</h2>{updates.slice(5).map(renderItem)}</section>
-                                : <button type="button" onClick={() => setShowPrevious(true)}>Previous notifications</button>
+                            showPrevious ? <section><h2>{t("Previous notifications")}</h2>{updates.slice(5).map(renderItem)}</section>
+                                : <button type="button" onClick={() => setShowPrevious(true)}>{t("Previous notifications")}</button>
                         )}
                     </>
                 )}

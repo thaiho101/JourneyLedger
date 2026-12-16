@@ -54,6 +54,9 @@ public class User {
     @Column(name = "preferredCurrency", nullable = false)
     private Currency preferredCurrency;
 
+    @Column(name = "preferred_language", length = 2)
+    private String preferredLanguage;
+
     @Column(name = "date_initialized", nullable = false)
     private LocalDateTime dateInitialized;
 

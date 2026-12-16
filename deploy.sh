@@ -25,6 +25,7 @@ echo "Step 5: Build frontend..."
 cd "$PROJECT_DIR/frontend"
 source /home/pi/.nvm/nvm.sh
 nvm use 22
+npm ci
 npm run build
 
 echo "Step 6: Restart frontend service..."

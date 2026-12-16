@@ -13,4 +13,5 @@ public class TransactionSplitResponse {
     private String lastName;
     private String email;
     private BigDecimal shareAmount;
+    private BigDecimal paidAmount;
 }

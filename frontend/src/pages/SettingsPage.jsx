@@ -1,3 +1,5 @@
+import { t } from "../i18n/language";
+import LanguagePicker from "../components/LanguagePicker";
 import { useState } from "react";
 import AppLayout from "../components/AppLayout";
 import { changePassword } from "../services/settingsService";
@@ -22,32 +24,31 @@ function SettingsPage() {
         event.preventDefault();
 
         if (newPassword !== confirmPassword) {
-            alert("❗ Warning: Passwords do not match! Please try again.");
+            alert(t("❗ Warning: Passwords do not match! Please try again."));
             return;
         }
 
         try {
             await changePassword(currentPassword, newPassword);
 
-            alert("🎉 Congratulations! Password changed successfully");
+            alert(t("🎉 Congratulations! Password changed successfully"));
 
             setConfirmPassword("");
             setNewPassword("");
             setConfirmPassword("");
         } catch (error) {
-            alert("❌ Error: Failed to change password! Please try again.");
+            alert(t("❌ Error: Failed to change password! Please try again."));
         }
     }
 
     return (
-        <AppLayout title="Settings">
+        <AppLayout title={t("Settings")}>
             <div className="page-container">
 
+                <LanguagePicker />
                 <div className="settings-card">
 
-                    <h2 className="settings-title">
-                        Change Password
-                    </h2>
+                    <h2 className="settings-title">{t("Change Password")}</h2>
 
                     <form
                         className="settings-form"
@@ -55,7 +56,7 @@ function SettingsPage() {
                     >
 
                         <div className="settings-row auth-form-group">
-                            <label>Current Password</label>
+                            <label>{t("Current Password")}</label>
 
                             <div className="input-form-group">
                                 <div className="input-icon"><TbLockPassword /></div>
@@ -67,7 +68,7 @@ function SettingsPage() {
                                             e.target.value
                                         )
                                     }
-                                    placeholder="Enter current password"
+                                    placeholder={t("Enter current password")}
                                     required
                                 />
                                 <div className="eye-icon" onClick={() => setShowCurrentPassword(!showCurrentPassword)}>
@@ -78,7 +79,7 @@ function SettingsPage() {
                         </div>
 
                         <div className="settings-row auth-form-group">
-                            <label>New Password</label>
+                            <label>{t("New Password")}</label>
 
                             <div className="input-form-group">
                                 <div className="input-icon"><TbLockPassword /></div>
@@ -90,7 +91,7 @@ function SettingsPage() {
                                             e.target.value
                                         )
                                     }
-                                    placeholder="Enter new password"
+                                    placeholder={t("Enter new password")}
                                     required
                                 />
                                 <div className="eye-icon" onClick={() => setShowNewPassword(!showNewPassword)}>
@@ -100,7 +101,7 @@ function SettingsPage() {
                         </div>
 
                         <div className="settings-row auth-form-group">
-                            <label>Confirm Password</label>
+                            <label>{t("Confirm Password")}</label>
 
                             <div className="input-form-group">
                                 <div className="input-icon"><TbLockPassword /></div>
@@ -112,7 +113,7 @@ function SettingsPage() {
                                             e.target.value
                                         )
                                     }
-                                    placeholder="Enter confirm password"
+                                    placeholder={t("Enter confirm password")}
                                     required
                                 />
                                 <div className="eye-icon" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
@@ -125,9 +126,7 @@ function SettingsPage() {
                             <button
                                 className="btn-primary"
                                 type="submit"
-                            >
-                                Change Password
-                            </button>
+                            >{t("Change Password")}</button>
                         </div>
 
                     </form>

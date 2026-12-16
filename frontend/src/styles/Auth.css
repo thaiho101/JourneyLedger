@@ -243,3 +243,16 @@ input::placeholder {
         font-size: 14px;
     }
 }
+.auth-login-language .language-picker {
+    justify-content: center;
+    margin: 0 auto;
+    color: #475569;
+    font-size: 0.875rem;
+}
+
+.auth-login-language .language-picker select {
+    width: auto;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    font: inherit;
+}

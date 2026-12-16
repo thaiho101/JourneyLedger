@@ -13,6 +13,7 @@ import com.fortuneterm.journeyledger.entity.Journey;
 import com.fortuneterm.journeyledger.entity.Transaction;
 import com.fortuneterm.journeyledger.entity.TransactionSplit;
 import com.fortuneterm.journeyledger.entity.User;
+import com.fortuneterm.journeyledger.enums.Currency;
 import com.fortuneterm.journeyledger.enums.SplitType;
 import com.fortuneterm.journeyledger.enums.TransactionType;
 import com.fortuneterm.journeyledger.exception.InvalidTransactionSplitException;
@@ -26,8 +27,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor 
 public class TransactionSplitService {
-    private static final BigDecimal ONE_CENT = new BigDecimal("0.01");
-
     private final UserRepository userRepository;
     private final JourneyShareService journeyShareService;
     private final TransactionSplitRepository transactionSplitRepository;
@@ -54,7 +53,27 @@ public class TransactionSplitService {
             return;
         }
 
-        User payer = resolvePayer(transaction.getJourney(), paidByUserId, fallbackPayer);
+        boolean multiplePayers = safeRequests.stream().anyMatch(request -> request.getPaidAmount() != null);
+        if (multiplePayers && splitType != SplitType.EQUAL && splitType != SplitType.EXACT) {
+            throw new InvalidTransactionSplitException("Individual payments require a split expense");
+        }
+
+        if (splitType == SplitType.SELF_PAID) {
+            transaction.setPaidBy(null);
+            transaction.setSplitType(splitType);
+            applyEqualSplit(transaction, safeRequests);
+            return;
+        }
+
+        if (splitType == SplitType.TREAT && paidByUserId == null) {
+            throw new InvalidTransactionSplitException("Choose who paid for the group");
+        }
+
+        if (multiplePayers && paidByUserId != null) {
+            throw new InvalidTransactionSplitException("Choose either a single payer or individual payments");
+        }
+
+        User payer = multiplePayers ? null : resolvePayer(transaction.getJourney(), paidByUserId, fallbackPayer);
 
         transaction.setPaidBy(payer);
         transaction.setSplitType(splitType);
@@ -63,6 +82,46 @@ public class TransactionSplitService {
             case NONE -> validateNoSplit(safeRequests);
             case EQUAL -> applyEqualSplit(transaction, safeRequests);
             case EXACT -> applyExactSplit(transaction, safeRequests);
+            case TREAT -> applyTreat(transaction, payer, safeRequests);
+            case SELF_PAID -> throw new IllegalStateException("Self-paid expenses are handled before assigning a payer");
+        }
+        if (multiplePayers) {
+            applyIndividualPayments(transaction, safeRequests);
+        }
+    }
+
+    private void applyIndividualPayments(Transaction transaction, List<TransactionSplitRequest> requests) {
+        BigDecimal total = BigDecimal.ZERO;
+        int scale = splitScale(transaction);
+        for (int index = 0; index < requests.size(); index++) {
+            BigDecimal payment = requests.get(index).getPaidAmount();
+            try {
+                payment = (payment == null ? BigDecimal.ZERO : payment).setScale(scale, RoundingMode.UNNECESSARY);
+            } catch (ArithmeticException exception) {
+                throw new InvalidTransactionSplitException("Check the decimal places in the amounts paid");
+            }
+            if (payment.signum() < 0) {
+                throw new InvalidTransactionSplitException("Amounts paid must be zero or more");
+            }
+            transaction.getSplits().get(index).setPaidAmount(payment);
+            total = total.add(payment);
+        }
+        if (total.compareTo(transaction.getAmount()) != 0) {
+            throw new InvalidTransactionSplitException("Amounts paid must add up to the expense total");
+        }
+    }
+
+    private void applyTreat(Transaction transaction, User payer, List<TransactionSplitRequest> requests) {
+        if (requests.isEmpty()) {
+            return;
+        }
+        if (requests.size() != 1 || requests.get(0).getShareAmount() != null) {
+            throw new InvalidTransactionSplitException("Choose one person to cover the full treat");
+        }
+
+        User host = resolveParticipants(transaction.getJourney(), requests).get(0);
+        if (!host.getId().equals(payer.getId())) {
+            addSplit(transaction, host, normalizeAmount(transaction.getAmount()));
         }
     }
 
@@ -103,26 +162,32 @@ public class TransactionSplitService {
 
         BigDecimal amount = normalizeAmount(transaction.getAmount());
 
-        Long totalCents;
+        int scale = splitScale(transaction);
+        long totalUnits;
 
         try {
-            totalCents = amount.movePointRight(2).longValueExact();
+            totalUnits = amount.movePointRight(scale).longValueExact();
         } catch (ArithmeticException ex) {
             throw new InvalidTransactionSplitException("Transaction amount is too large");
         }
 
-        if (totalCents < participants.size()) {
-            throw new InvalidTransactionSplitException("TRansaction amount is too small to split between all participants");
+        if (totalUnits < participants.size()) {
+            throw new InvalidTransactionSplitException("Transaction amount is too small to split between all participants");
         }
 
-        long baseCents = totalCents / participants.size();
-        long remainingCents = totalCents % participants.size();
+        long baseUnits = totalUnits / participants.size();
+        long remainingUnits = totalUnits % participants.size();
 
         for (int i = 0; i < participants.size(); i++) {
-            long userCents = baseCents + (i < remainingCents ? 1 : 0);
+            long userUnits = baseUnits + (i < remainingUnits ? 1 : 0);
 
-            addSplit(transaction, participants.get(i), BigDecimal.valueOf(userCents, 2));
+            addSplit(transaction, participants.get(i), BigDecimal.valueOf(userUnits, scale));
         }
+    }
+
+    private int splitScale(Transaction transaction) {
+        return transaction.getCurrency() == Currency.VND
+                && transaction.getAmount().stripTrailingZeros().scale() <= 0 ? 0 : 2;
     }
 
     private void applyExactSplit(Transaction transaction, List<TransactionSplitRequest> requests) {
@@ -136,10 +201,13 @@ public class TransactionSplitService {
             BigDecimal shareAmount = requests.get(i).getShareAmount();
 
             if (shareAmount == null) {
-                throw new InvalidTransactionSplitException("Share amoun t is required for an EXACT split");
+                throw new InvalidTransactionSplitException("Share amount is required for an EXACT split");
             }
 
             BigDecimal normalizedShare = normalizeAmount(shareAmount);
+            if (splitScale(transaction) == 0 && normalizedShare.stripTrailingZeros().scale() > 0) {
+                throw new InvalidTransactionSplitException("Enter whole share amounts in VND");
+            }
 
             if (normalizedShare.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new InvalidTransactionSplitException("Share amount must be greater than zero");

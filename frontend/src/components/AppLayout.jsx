@@ -1,3 +1,4 @@
+import { t } from "../i18n/language";
 import { useNavigate, useLocation } from "react-router-dom";
 import "../styles/Layout.css";
 import { FaRegUserCircle } from "react-icons/fa";
@@ -19,7 +20,7 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
     const lastName = localStorage.getItem("lastName");
 
     function handleLogout() {
-        const confirmed = confirm("Are you sure you want to log out?!");
+        const confirmed = confirm(t("Are you sure you want to log out?!"));
         if (!confirmed) {
             return;
         }
@@ -32,7 +33,7 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
         <div className="app-layout">
             <aside className="sidebar">
                 <div className="sidebar-logo">
-                    <img src="/logo/logo.png" alt="Journey Ledger Logo" className="logo-img" />
+                    <img src="/logo/logo.png" alt={t("Journey Ledger Logo")} className="logo-img" />
                     <p>Journey Ledger</p>
                 </div>
 
@@ -45,23 +46,16 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
                     <button
                         onClick={() => navigate("/journeys")}
                         className={isJourneyActive ? "active-nav" : ""}
-                    >
-                        Journeys
-                    </button>
+                    >{t("Journeys")}</button>
                     <button
                         onClick={() => navigate("/account")}
                         className={isPersonalAccountActive ? "active-nav" : ""}
-                    >
-                        Personal Account
-                    </button>
+                    >{t("Personal Account")}</button>
                     <button
                         onClick={() => navigate("/settings")}
                         className={isSettingsPageActive ? "active-nav" : ""}
-                    >
-                        Settings
-                    </button>
-                    <button className="sidebar-logout" onClick={handleLogout}>
-                        Log out <IoIosLogOut size={25} />
+                    >{t("Settings")}</button>
+                    <button className="sidebar-logout" onClick={handleLogout}>{t("Log out")}{" "}<IoIosLogOut size={25} />
                     </button>
                 </nav>
             </aside>
@@ -73,7 +67,7 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
                             <button
                                 type="button"
                                 className="header-back-btn"
-                                aria-label="Go back"
+                                aria-label={t("Go back")}
                                 onClick={() => location.key === "default" ? navigate("/journeys") : navigate(-1)}
                             >
                                 <FaArrowLeft aria-hidden="true" />
@@ -90,9 +84,9 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
                     <div className="topbar-actions">
                         {headerActions && <div className="desktop-header-actions">{headerActions}</div>}
                         <NotificationBell onActions={onNotificationActions} />
-                        <button type="button" className="btn-logout header-logout" onClick={handleLogout} aria-label="Log out">
+                        <button type="button" className="btn-logout header-logout" onClick={handleLogout} aria-label={t("Log out")}>
                             <MdLogout className="header-logout-icon" aria-hidden="true" />
-                            <span>Log out</span>
+                            <span>{t("Log out")}</span>
                         </button>
                     </div>
                 </header>
@@ -105,25 +99,19 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
                     onClick={() => navigate("/journeys")}
                     className={isJourneyActive ? "active-nav" : ""}
                 >
-                    <MdOutlineTravelExplore style={{ fontSize: "24px" }} />
-                    Journeys
-                </button>
+                    <MdOutlineTravelExplore style={{ fontSize: "24px" }} />{t("Journeys")}</button>
 
                 <button
                     onClick={() => navigate("/account")}
                     className={isPersonalAccountActive ? "active-nav" : ""}
                 >
-                    <FaRegUserCircle style={{ fontSize: "24px" }} />
-                    User
-                </button>
+                    <FaRegUserCircle style={{ fontSize: "24px" }} />{t("User")}</button>
 
                 <button
                     onClick={() => navigate("/settings")}
                     className={isSettingsPageActive ? "active-nav" : ""}
                 >
-                    <MdOutlineSettings style={{ fontSize: "24px" }} />
-                    Settings
-                </button>
+                    <MdOutlineSettings style={{ fontSize: "24px" }} />{t("Settings")}</button>
             </div>
 
         </div>

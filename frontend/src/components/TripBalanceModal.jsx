@@ -1,3 +1,10 @@
+import { getLocale, t } from "../i18n/language";
+import MoneyInput from "./MoneyInput";
+import { FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
+import BalanceAvatar from "./BalanceAvatar";
+import BalanceReport from "./BalanceReport";
+import PersonBalance from "./PersonBalance";
+import { formatMoney } from "../utils/money";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     cancelSettlement,
@@ -9,40 +16,52 @@ import {
     rejectSettlement,
 } from "../services/settlementService";
 
-function formatMoney(amount, currency) {
-    return `${Number(amount).toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    })} ${currency}`;
+const statusIcons = { PENDING: FiClock, CONFIRMED: FiCheckCircle, REJECTED: FiXCircle, CANCELLED: FiMinusCircle };
+
+function PaymentStatus({ status }) {
+    const Icon = statusIcons[status];
+    return (
+        <span className={`settlement-status status-${status.toLowerCase()}`}>
+            {Icon && <Icon aria-hidden="true" />}
+            {t(status)}
+        </span>
+    );
+}
+
+function PaymentAmount({ amount, currency, tone }) {
+    return <strong className={`balance-tone-${Number(amount) === 0 ? "zero" : tone}`}>{formatMoney(amount, currency)}</strong>;
 }
 
 function formatDate(value) {
     if (!value) return "—";
-    return new Intl.DateTimeFormat("en-US", {
+    return new Intl.DateTimeFormat(getLocale(), {
         dateStyle: "medium",
         timeStyle: "short",
     }).format(new Date(value));
 }
 
-function initials(name) {
-    return name?.trim().charAt(0).toUpperCase() || "?";
-}
-
 function TripBalanceModal({
     journeyId,
-    isOpen,
     onClose,
     debts,
+    journeyName,
+    participants,
+    transactions,
+    onTransaction,
     balanceLoading,
     balanceError,
     refreshBalance,
     initialTab = "balance",
     focusPaymentId = null,
 }) {
-    const [activeTab, setActiveTab] = useState("balance");
+    const [reportTarget, setReportTarget] = useState(null);
+    const [activeTab, setActiveTab] = useState(initialTab === "history" ? "history" : "balance");
+    const [currencyFilter, setCurrencyFilter] = useState("");
+    const [historyFrom, setHistoryFrom] = useState("");
+    const [historyTo, setHistoryTo] = useState("");
     const [currentUser, setCurrentUser] = useState(null);
     const [settlements, setSettlements] = useState([]);
-    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyLoading, setHistoryLoading] = useState(true);
     const [historyError, setHistoryError] = useState("");
     const [action, setAction] = useState(null);
     const [amount, setAmount] = useState("");
@@ -77,22 +96,41 @@ function TripBalanceModal({
             const data = await getSettlements(journeyId);
             setSettlements(data || []);
         } catch (error) {
-            setHistoryError(error.message || "Payment history could not be loaded.");
+            setHistoryError(error.message || t("Payment history could not be loaded."));
         } finally {
             setHistoryLoading(false);
         }
     }, [journeyId]);
 
     useEffect(() => {
-        if (!isOpen) return;
+        let active = true;
+        getCurrentUser().then((user) => {
+            if (active) setCurrentUser(user);
+        }).catch(() => {});
+        getSettlements(journeyId).then((data) => {
+            if (active) setSettlements(data || []);
+        }).catch((error) => {
+            if (active) setHistoryError(error.message || t("Payment history could not be loaded."));
+        }).finally(() => {
+            if (active) setHistoryLoading(false);
+        });
+        return () => { active = false; };
+    }, [journeyId]);
 
-        setActiveTab(initialTab === "history" ? "history" : "balance");
-        setAction(null);
-        setBalanceDetails(null);
-        Promise.all([getCurrentUser(), loadHistory()])
-            .then(([user]) => setCurrentUser(user))
-            .catch((error) => setHistoryError(error.message));
-    }, [isOpen, loadHistory, initialTab]);
+    const currencyOptions = [...new Set(
+        (activeTab === "history" ? settlements : debts).map((item) => item.currency)
+    )].sort();
+    const visibleDebts = debts.filter((debt) => !currencyFilter || debt.currency === currencyFilter);
+    const visibleHistory = settlements.filter((item) => {
+        const date = (item.createdAt || item.settledAt || "").slice(0, 10);
+        return (!currencyFilter || item.currency === currencyFilter)
+            && (!historyFrom || date >= historyFrom) && (!historyTo || date <= historyTo);
+    });
+    const reportFilters = [
+        currencyFilter || "All currencies",
+        activeTab === "history" && historyFrom ? t("From {date}", { date: historyFrom }) : "",
+        activeTab === "history" && historyTo ? t("Through {date}", { date: historyTo }) : "",
+    ].filter(Boolean).join(" · ");
 
     const pendingForCurrentUser = useMemo(
         () => settlements.filter(
@@ -104,11 +142,10 @@ function TripBalanceModal({
     );
 
     useEffect(() => {
-        if (!isOpen || activeTab !== "history" || historyLoading || focusPaymentId == null) return;
+        if (activeTab !== "history" || historyLoading || focusPaymentId == null) return;
         document.getElementById(`payment-history-${focusPaymentId}`)?.scrollIntoView({ block: "nearest" });
-    }, [activeTab, focusPaymentId, historyLoading, isOpen, settlements]);
+    }, [activeTab, focusPaymentId, historyLoading, settlements]);
 
-    if (!isOpen) return null;
 
     function getAvailableDebtAmount(debt) {
         const pendingAmount = settlements
@@ -144,7 +181,7 @@ function TripBalanceModal({
             setDetailsLoading(true);
             setBalanceDetails(await getBalanceDetails(journeyId, debt));
         } catch (error) {
-            setDetailsError(error.message || "Balance details could not be loaded.");
+            setDetailsError(error.message || t("Balance details could not be loaded."));
         } finally {
             setDetailsLoading(false);
         }
@@ -159,7 +196,7 @@ function TripBalanceModal({
             setAction(null);
             alert(`✅ ${successMessage}`);
         } catch (error) {
-            alert(`❗ ${error.message || "Payment action failed"}`);
+            alert(`❗ ${error.message || t("Payment action failed")}`);
         } finally {
             setSubmitting(false);
         }
@@ -171,12 +208,12 @@ function TripBalanceModal({
         const debt = action.debt;
 
         if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
-            alert("❗ Enter an amount greater than zero.");
+            alert(t("❗ Enter an amount greater than zero."));
             return;
         }
 
         if (paymentAmount > action.availableAmount) {
-            alert("❗ Payment cannot exceed the balance available after pending payments.");
+            alert(t("❗ Payment cannot exceed the balance available after pending payments."));
             return;
         }
 
@@ -188,14 +225,14 @@ function TripBalanceModal({
                 currency: debt.currency,
                 note: note.trim() || null,
             }),
-            "Payment recorded and sent for confirmation."
+            t("Payment recorded and sent for confirmation.")
         );
     }
 
     function submitReject(event) {
         event.preventDefault();
         if (!reason.trim()) {
-            alert("❗ Please explain why the payment is being rejected.");
+            alert(t("❗ Please explain why the payment is being rejected."));
             return;
         }
 
@@ -205,7 +242,7 @@ function TripBalanceModal({
                 action.settlement.id,
                 reason.trim()
             ),
-            "Payment rejected."
+            t("Payment rejected.")
         );
     }
 
@@ -227,223 +264,255 @@ function TripBalanceModal({
             >
                 <div className="transaction-modal-header">
                     <div>
-                        <p className="transaction-modal-eyebrow">Trip balance</p>
-                        <h2 id="balance-modal-title">Who owes whom</h2>
+                        <p className="transaction-modal-eyebrow">{t("Trip balance")}</p>
+                        <h2 id="balance-modal-title">{t("Who owes whom")}</h2>
                     </div>
-                    <button
-                        type="button"
-                        className="transaction-modal-close"
-                        onClick={onClose}
-                        disabled={submitting}
-                        aria-label="Close trip balance"
-                    >
-                        ×
-                    </button>
+                    <div className="balance-header-actions">
+                        <div ref={setReportTarget} />
+                        <button
+                            type="button"
+                            className="transaction-modal-close"
+                            onClick={onClose}
+                            disabled={submitting}
+                            aria-label={t("Close trip balance")}
+                        >
+                            ×
+                        </button>
+                    </div>
                 </div>
 
                 <div className="balance-tabs" role="tablist">
                     <button
                         type="button"
                         className={activeTab === "balance" ? "active" : ""}
-                        onClick={() => { setActiveTab("balance"); setAction(null); }}
-                    >
-                        Current balance
-                    </button>
+                        onClick={() => { setActiveTab("balance"); setCurrencyFilter(""); setAction(null); }}
+                    >{t("Current balance")}</button>
                     <button
                         type="button"
                         className={activeTab === "history" ? "active" : ""}
-                        onClick={() => { setActiveTab("history"); setAction(null); }}
-                    >
-                        Payment history
-                        {pendingForCurrentUser > 0 && (
+                        onClick={() => { setActiveTab("history"); setCurrencyFilter(""); setAction(null); }}
+                    >{t("Payment history")}{pendingForCurrentUser > 0 && (
                             <span className="pending-count">{pendingForCurrentUser}</span>
                         )}
                     </button>
+                    <button type="button" className={activeTab === "person" ? "active" : ""}
+                        onClick={() => { setActiveTab("person"); setAction(null); }}>{t("By person")}</button>
                 </div>
 
                 <div className="balance-modal-body settlement-modal-body">
+                    {activeTab !== "person" && (
+                        <div className="balance-report-filters">
+                            <label>{t("Currency")}{" "}
+                                <select value={currencyFilter} onChange={(event) => setCurrencyFilter(event.target.value)}>
+                                    <option value="">{t("All currencies")}</option>
+                                    {currencyOptions.map((currency) => <option key={currency}>{currency}</option>)}
+                                </select>
+                            </label>
+                            {activeTab === "history" && <>
+                                <label>{t("From")}{" "}<input type="date" value={historyFrom} max={historyTo || undefined}
+                                    onChange={(event) => setHistoryFrom(event.target.value)} /></label>
+                                <label>{t("Through")}{" "}<input type="date" value={historyTo} min={historyFrom || undefined}
+                                    onChange={(event) => setHistoryTo(event.target.value)} /></label>
+                            </>}
+                        </div>
+                    )}
+                    {activeTab === "balance" && !balanceLoading && !balanceError && (
+                        <BalanceReport headerTarget={reportTarget} journeyName={journeyName} title={t("Suggested payments")} scope={reportFilters}
+                            headers={["Still owes", "Will receive", "Amount"].map((label) => t(label))}
+                            rows={visibleDebts.map((debt) => [debt.fromUserName, debt.toUserName, formatMoney(debt.amount, debt.currency)])} />
+                    )}
+                    {activeTab === "history" && !historyLoading && !historyError && (
+                        <BalanceReport headerTarget={reportTarget} journeyName={journeyName} title={t("Payment history")} scope={reportFilters}
+                            headers={["Date", "From", "To", "Amount", "Status", "Note"].map((label) => t(label))}
+                            rows={visibleHistory.map((item) => [formatDate(item.createdAt || item.settledAt),
+                                item.fromUserName, item.toUserName, formatMoney(item.amount, item.currency),
+                                t(item.status), item.note || ""])} />
+                    )}
                     {activeTab === "balance" ? (
                         <>
                             <div className="balance-modal-summary">
-                                <p>Suggested payments after all expenses are combined and simplified.</p>
+                                <p>{t("Suggested payments after all expenses are combined and simplified.")}</p>
                                 {!balanceLoading && !balanceError && (
-                                    <span className={`balance-status ${debts.length === 0 ? "settled" : "open"}`}>
-                                        {debts.length === 0
-                                            ? "All settled up"
-                                            : `${debts.length} payment${debts.length === 1 ? "" : "s"}`}
+                                    <span className={`balance-status ${visibleDebts.length === 0 ? "settled" : "open"}`}>
+                                        {visibleDebts.length === 0
+                                            ? t("All settled up")
+                                            : t(visibleDebts.length === 1 ? "{count} payment" : "{count} payments", { count: visibleDebts.length })}
                                     </span>
                                 )}
                             </div>
 
                             {balanceLoading ? (
-                                <div className="balance-message">Calculating trip balances…</div>
+                                <div className="balance-message">{t("Calculating trip balances…")}</div>
                             ) : balanceError ? (
                                 <div className="balance-message balance-error">
                                     <span>{balanceError}</span>
-                                    <button type="button" onClick={refreshBalance}>Try again</button>
+                                    <button type="button" onClick={refreshBalance}>{t("Try again")}</button>
                                 </div>
-                            ) : debts.length === 0 ? (
+                            ) : visibleDebts.length === 0 ? (
                                 <div className="balance-empty">
                                     <span className="balance-empty-icon">✓</span>
                                     <div>
-                                        <strong>Everyone is settled up</strong>
-                                        <p>There are no outstanding payments for this journey.</p>
+                                        <strong>{t("Everyone is settled up")}</strong>
+                                        <p>{t("There are no outstanding payments for this journey.")}</p>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="debt-list">
-                                    {debts.map((debt) => (
+                                    {visibleDebts.map((debt) => (
                                         <article
                                             className="debt-row settlement-debt-row"
                                             key={`${debt.fromUserId}-${debt.toUserId}-${debt.currency}`}
                                         >
                                             <div className="debt-person">
-                                                <span className="debt-avatar debtor-avatar">{initials(debt.fromUserName)}</span>
-                                                <div><small>Owes</small><strong>{debt.fromUserName}</strong></div>
+                                                <BalanceAvatar name={debt.fromUserName} tone="out" />
+                                                <div><strong className="balance-tone-out">{debt.fromUserName}</strong><small className="expense-color">{t("Still owes")}</small></div>
                                             </div>
                                             <div className="debt-payment">
                                                 <strong>{formatMoney(debt.amount, debt.currency)}</strong>
                                                 <span aria-hidden="true">→</span>
                                             </div>
                                             <div className="debt-person debt-recipient">
-                                                <span className="debt-avatar recipient-avatar">{initials(debt.toUserName)}</span>
-                                                <div><small>Gets back</small><strong>{debt.toUserName}</strong></div>
+                                                <BalanceAvatar name={debt.toUserName} tone="in" />
+                                                <div><strong className="balance-tone-in">{debt.toUserName}</strong><small className="deposit-color">{t("Will receive")}</small></div>
                                             </div>
                                             {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
                                                 <button
                                                     type="button"
                                                     className="record-payment-button"
                                                     onClick={() => beginRecord(debt)}
-                                                >
-                                                    Record payment
-                                                </button>
+                                                >{t("Record payment")}</button>
                                             )}
                                             <button
                                                 type="button"
                                                 className="balance-details-button"
                                                 onClick={() => showBalanceDetails(debt)}
-                                            >
-                                                View details
-                                            </button>
+                                            >{t("View details")}</button>
                                         </article>
                                     ))}
                                 </div>
                             )}
                         </>
+                    ) : activeTab === "person" ? (
+                        historyLoading ? <div className="balance-message">{t("Loading activity…")}</div>
+                            : historyError ? <div className="balance-message balance-error">{historyError}</div>
+                                : <PersonBalance journeyName={journeyName} participants={participants} transactions={transactions}
+                                    settlements={settlements} currentUserId={currentUserId} onTransaction={onTransaction} reportTarget={reportTarget} />
                     ) : (
                         <div className="payment-history-panel">
                             <div className="payment-history-heading">
                                 <div>
-                                    <h3>Payment history</h3>
-                                    <p>Payments stay here even when rejected or cancelled.</p>
+                                    <h3>{t("Payment history")}</h3>
+                                    <p>{t("Payments stay here even when rejected or cancelled.")}</p>
                                 </div>
-                                <button type="button" onClick={loadHistory} disabled={historyLoading}>Refresh</button>
+                                <button type="button" onClick={loadHistory} disabled={historyLoading}>{t("Refresh")}</button>
                             </div>
 
                             {historyLoading ? (
-                                <div className="balance-message">Loading payment history…</div>
+                                <div className="balance-message">{t("Loading payment history…")}</div>
                             ) : historyError ? (
                                 <div className="balance-message balance-error">{historyError}</div>
-                            ) : settlements.length === 0 ? (
-                                <div className="balance-empty"><div><strong>No payments yet</strong><p>Recorded payments will appear here.</p></div></div>
+                            ) : visibleHistory.length === 0 ? (
+                                <div className="balance-empty"><div><strong>{t("No payments yet")}</strong><p>{t("Recorded payments will appear here.")}</p></div></div>
                             ) : (
                                 <div className="payment-history-list">
-                                    {settlements.map((item) => (
-                                        <article id={`payment-history-${item.id}`} className="payment-history-card" key={item.id}>
-                                            <div className="payment-history-topline">
-                                                <span className={`settlement-status status-${item.status.toLowerCase()}`}>{item.status}</span>
-                                                <small>Payment #{item.id}</small>
-                                            </div>
-                                            <div className="payment-history-route">
-                                                {item.status === "PENDING" && currentUserId === item.toUserId ? (
-                                                    <>
-                                                        <strong>{item.fromUserName}</strong>
-                                                        <span>says they paid you</span>
-                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
-                                                    </>
-                                                ) : item.status === "PENDING" && currentUserId === item.fromUserId ? (
-                                                    <>
-                                                        <span>You reported</span>
-                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
-                                                        <span>paid to</span>
-                                                        <strong>{item.toUserName}</strong>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <strong>{item.fromUserName}</strong>
-                                                        <span>paid</span>
-                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
-                                                        <span>to</span>
-                                                        <strong>{item.toUserName}</strong>
-                                                    </>
-                                                )}
-                                            </div>
-                                            {item.status === "PENDING" && item.outstandingBeforeConfirmation != null && (
-                                                <div className="pending-payment-summary">
-                                                    <div>
-                                                        <span>Outstanding before confirmation</span>
-                                                        <strong>{formatMoney(item.outstandingBeforeConfirmation, item.currency)}</strong>
-                                                    </div>
-                                                    <div>
-                                                        <span>This payment</span>
-                                                        <strong>{formatMoney(item.amount, item.currency)}</strong>
-                                                    </div>
-                                                    <div className="pending-payment-remaining">
-                                                        <span>Remaining after confirmation</span>
-                                                        <strong>{formatMoney(item.remainingAfterConfirmation, item.currency)}</strong>
-                                                    </div>
+                                    {visibleHistory.map((item) => {
+                                        const paymentTone = item.status === "CANCELLED" || item.status === "REJECTED" ? "zero"
+                                            : currentUserId === item.toUserId ? "in"
+                                                : currentUserId === item.fromUserId ? "out" : "neutral";
+                                        return (
+                                            <article id={`payment-history-${item.id}`} className="payment-history-card" key={item.id}>
+                                                <div className="payment-history-topline">
+                                                    <PaymentStatus status={item.status} />
+                                                    <small>{t("Payment #")}{item.id}</small>
                                                 </div>
-                                            )}
-                                            <div className="payment-history-meta">
-                                                <span>Recorded {formatDate(item.createdAt || item.settledAt)}</span>
-                                                {item.respondedAt && <span>Updated {formatDate(item.respondedAt)}</span>}
-                                            </div>
-                                            {item.note && <p className="payment-note">Note: {item.note}</p>}
-                                            {item.rejectionReason && <p className="rejection-note">Reason: {item.rejectionReason}</p>}
-
-                                            {item.status === "PENDING" && (
-                                                <div className="payment-history-actions">
-                                                    {currentUserId === item.toUserId && (
+                                                <div className="payment-history-route">
+                                                    {item.status === "PENDING" && currentUserId === item.toUserId ? (
                                                         <>
-                                                            <button
-                                                                type="button"
-                                                                className="confirm-payment-button"
-                                                                onClick={() => finishAction(
-                                                                    () => confirmSettlement(journeyId, item.id),
-                                                                    "Payment confirmed."
-                                                                )}
-                                                            >
-                                                                Confirm received
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className="reject-payment-button"
-                                                                onClick={() => beginReject(item)}
-                                                            >
-                                                                Reject
-                                                            </button>
+                                                            <strong className="balance-tone-out">{item.fromUserName}</strong>
+                                                            <span>{t("says they paid you")}</span>
+                                                            <PaymentAmount amount={item.amount} currency={item.currency} tone={paymentTone} />
+                                                        </>
+                                                    ) : item.status === "PENDING" && currentUserId === item.fromUserId ? (
+                                                        <>
+                                                            <span><strong className="balance-tone-out">{t("You")}</strong>{" "}{t("reported")}</span>
+                                                            <PaymentAmount amount={item.amount} currency={item.currency} tone={paymentTone} />
+                                                            <span>{t("paid to")}</span>
+                                                            <strong className="balance-tone-in">{item.toUserName}</strong>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <strong className="balance-tone-out">{item.fromUserName}</strong>
+                                                            <span>{item.status === "CONFIRMED" ? t("paid") : t("reported a payment of")}</span>
+                                                            <PaymentAmount amount={item.amount} currency={item.currency} tone={paymentTone} />
+                                                            <span>{t("to")}</span>
+                                                            <strong className="balance-tone-in">{item.toUserName}</strong>
                                                         </>
                                                     )}
-                                                    {currentUserId === item.fromUserId && (
-                                                        <button
-                                                            type="button"
-                                                            className="cancel-payment-button"
-                                                            onClick={() => {
-                                                                if (confirm("Cancel this pending payment record?")) {
-                                                                    finishAction(
-                                                                        () => cancelSettlement(journeyId, item.id),
-                                                                        "Payment cancelled."
-                                                                    );
-                                                                }
-                                                            }}
-                                                        >
-                                                            Cancel payment
-                                                        </button>
-                                                    )}
                                                 </div>
-                                            )}
-                                        </article>
-                                    ))}
+                                                {item.status === "PENDING" && item.outstandingBeforeConfirmation != null && (
+                                                    <div className="pending-payment-summary">
+                                                        <div>
+                                                            <span>{t("Outstanding before confirmation")}</span>
+                                                            <PaymentAmount amount={item.outstandingBeforeConfirmation} currency={item.currency} tone="out" />
+                                                        </div>
+                                                        <div>
+                                                            <span>{t("This payment")}</span>
+                                                            <PaymentAmount amount={item.amount} currency={item.currency} tone={paymentTone} />
+                                                        </div>
+                                                        <div className="pending-payment-remaining">
+                                                            <span>{t("Remaining after confirmation")}</span>
+                                                            <PaymentAmount amount={item.remainingAfterConfirmation} currency={item.currency} tone="out" />
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                <div className="payment-history-meta">
+                                                    <span>{t("Recorded")}{" "}{formatDate(item.createdAt || item.settledAt)}</span>
+                                                    {item.respondedAt && <span>{t("Updated")}{" "}{formatDate(item.respondedAt)}</span>}
+                                                </div>
+                                                {item.note && <p className="payment-note">{t("Note:")}{" "}{item.note}</p>}
+                                                {item.rejectionReason && <p className="rejection-note">{t("Reason:")}{" "}{item.rejectionReason}</p>}
+
+                                                {item.status === "PENDING" && (currentUserId === item.fromUserId || currentUserId === item.toUserId) && (
+                                                    <div className="payment-history-actions">
+                                                        {currentUserId === item.toUserId && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    className="confirm-payment-button"
+                                                                    onClick={() => finishAction(
+                                                                        () => confirmSettlement(journeyId, item.id),
+                                                                        t("Payment confirmed.")
+                                                                    )}
+                                                                >
+                                                                    <FiCheckCircle aria-hidden="true" />{" "}{t("Confirm received")}</button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="reject-payment-button"
+                                                                    onClick={() => beginReject(item)}
+                                                                >
+                                                                    <FiXCircle aria-hidden="true" />{" "}{t("Reject")}</button>
+                                                            </>
+                                                        )}
+                                                        {currentUserId === item.fromUserId && (
+                                                            <button
+                                                                type="button"
+                                                                className="cancel-payment-button"
+                                                                onClick={() => {
+                                                                    if (confirm(t("Cancel this pending payment record?"))) {
+                                                                        finishAction(
+                                                                            () => cancelSettlement(journeyId, item.id),
+                                                                            t("Payment cancelled.")
+                                                                        );
+                                                                    }
+                                                                }}
+                                                            >
+                                                                <FiMinusCircle aria-hidden="true" />{" "}{t("Cancel payment")}</button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </article>
+                                        );
+                                    })}
                                 </div>
                             )}
                         </div>
@@ -452,17 +521,15 @@ function TripBalanceModal({
                     {action?.type === "record" && (
                         <form className="payment-action-panel" onSubmit={submitRecord}>
                             <div>
-                                <p className="transaction-modal-eyebrow">Record external payment</p>
-                                <h3>Pay {action.debt.toUserName}</h3>
-                                <p>This records cash, Zelle, Venmo, or another payment made outside Journey Ledger.</p>
+                                <p className="transaction-modal-eyebrow">{t("Record external payment")}</p>
+                                <h3>{t("Pay")}{" "}{action.debt.toUserName}</h3>
+                                <p>{t("This records cash, Zelle, Venmo, or another payment made outside Journey Ledger.")}</p>
                             </div>
-                            <label>
-                                Amount ({action.debt.currency})
-                                <input
-                                    type="number"
+                            <label>{t("Amount (")}{action.debt.currency})
+                                <MoneyInput
+                                    currency={action.debt.currency}
                                     min="0.01"
                                     max={action.availableAmount}
-                                    step="0.01"
                                     value={amount}
                                     onChange={(event) => setAmount(event.target.value)}
                                     required
@@ -473,23 +540,20 @@ function TripBalanceModal({
                                     {formatMoney(
                                         Number(action.debt.amount) - action.availableAmount,
                                         action.debt.currency
-                                    )} is already awaiting confirmation.
-                                </p>
+                                    )}{" "}{t("is already awaiting confirmation.")}</p>
                             )}
-                            <label>
-                                Note (optional)
-                                <input
+                            <label>{t("Note (optional)")}<input
                                     type="text"
                                     maxLength="500"
-                                    placeholder="Cash, Zelle, Venmo…"
+                                    placeholder={t("Cash, Zelle, Venmo…")}
                                     value={note}
                                     onChange={(event) => setNote(event.target.value)}
                                 />
                             </label>
                             <div className="payment-action-buttons">
-                                <button type="button" onClick={() => setAction(null)} disabled={submitting}>Back</button>
+                                <button type="button" onClick={() => setAction(null)} disabled={submitting}>{t("Back")}</button>
                                 <button type="submit" className="save-button" disabled={submitting}>
-                                    {submitting ? "Recording…" : "Record payment"}
+                                    {submitting ? "Recording…" : t("Record payment")}
                                 </button>
                             </div>
                         </form>
@@ -499,45 +563,39 @@ function TripBalanceModal({
                         <section className="balance-details-panel">
                             <div className="balance-details-header">
                                 <div>
-                                    <p className="transaction-modal-eyebrow">Balance details</p>
+                                    <p className="transaction-modal-eyebrow">{t("Balance details")}</p>
                                     <h3>
-                                        {action.debt.fromUserName} owes {action.debt.toUserName}
+                                        {action.debt.fromUserName}{" "}{t("owes")}{" "}{action.debt.toUserName}
                                     </h3>
                                     <strong>
-                                        {formatMoney(action.debt.amount, action.debt.currency)} remaining
-                                    </strong>
+                                        {formatMoney(action.debt.amount, action.debt.currency)}{" "}{t("remaining")}</strong>
                                 </div>
-                                <button type="button" onClick={() => setAction(null)}>Back</button>
+                                <button type="button" onClick={() => setAction(null)}>{t("Back")}</button>
                             </div>
 
-                            <p className="balance-details-explanation">
-                                This balance is calculated from all trip expenses and confirmed payments,
-                                then simplified across all members. The items below affected either person's
-                                trip balance; they are not a one-to-one allocation of this debt.
-                            </p>
+                            <p className="balance-details-explanation">{t("This balance is calculated from all trip expenses and confirmed payments, then simplified across all members. The items below affected either person's trip balance; they are not a one-to-one allocation of this debt.")}</p>
 
                             {detailsLoading ? (
-                                <div className="balance-message">Loading balance details…</div>
+                                <div className="balance-message">{t("Loading balance details…")}</div>
                             ) : detailsError ? (
                                 <div className="balance-message balance-error">{detailsError}</div>
                             ) : balanceDetails && (
                                 <>
                                     <div className="balance-detail-section">
-                                        <h4>Related expenses</h4>
+                                        <h4>{t("Related expenses")}</h4>
                                         {balanceDetails.transactions.length === 0 ? (
-                                            <p className="balance-detail-empty">No related split expenses.</p>
+                                            <p className="balance-detail-empty">{t("No related split expenses.")}</p>
                                         ) : balanceDetails.transactions.map((transaction) => (
                                             <article
                                                 className="balance-activity-card"
                                                 key={transaction.transactionId}
                                             >
                                                 <div className="balance-activity-topline">
-                                                    <span>Transaction #{transaction.transactionId}</span>
+                                                    <span>{t("Transaction #")}{transaction.transactionId}</span>
                                                     <strong>{formatMoney(transaction.amount, transaction.currency)}</strong>
                                                 </div>
                                                 <h5>{transaction.category} · {transaction.description}</h5>
-                                                <p>
-                                                    Paid by <strong>{transaction.paidByUserName}</strong>
+                                                <p>{t("Paid by")}{" "}<strong>{transaction.paidByUserName}</strong>
                                                     {" · "}{formatDate(transaction.transactionDate)}
                                                     {" · "}{transaction.splitType}
                                                 </p>
@@ -556,21 +614,21 @@ function TripBalanceModal({
                                     </div>
 
                                     <div className="balance-detail-section">
-                                        <h4>Confirmed payments affecting either member</h4>
+                                        <h4>{t("Confirmed payments affecting either member")}</h4>
                                         {balanceDetails.confirmedPayments.length === 0 ? (
-                                            <p className="balance-detail-empty">No confirmed payments yet.</p>
+                                            <p className="balance-detail-empty">{t("No confirmed payments yet.")}</p>
                                         ) : balanceDetails.confirmedPayments.map((payment) => (
                                             <article
                                                 className="balance-activity-card confirmed-activity"
                                                 key={payment.paymentId}
                                             >
                                                 <div className="balance-activity-topline">
-                                                    <span>Payment #{payment.paymentId}</span>
+                                                    <span>{t("Payment #")}{payment.paymentId}</span>
                                                     <strong>− {formatMoney(payment.amount, payment.currency)}</strong>
                                                 </div>
-                                                <h5>{payment.fromUserName} paid {payment.toUserName}</h5>
-                                                <p>Confirmed {formatDate(payment.confirmedAt)}</p>
-                                                {payment.note && <p className="payment-note">Note: {payment.note}</p>}
+                                                <h5>{payment.fromUserName}{" "}{t("paid")}{" "}{payment.toUserName}</h5>
+                                                <p>{t("Confirmed")}{" "}{formatDate(payment.confirmedAt)}</p>
+                                                {payment.note && <p className="payment-note">{t("Note:")}{" "}{payment.note}</p>}
                                             </article>
                                         ))}
                                     </div>
@@ -582,24 +640,22 @@ function TripBalanceModal({
                     {action?.type === "reject" && (
                         <form className="payment-action-panel" onSubmit={submitReject}>
                             <div>
-                                <p className="transaction-modal-eyebrow">Reject payment</p>
-                                <h3>Payment #{action.settlement.id}</h3>
-                                <p>The payer will see this reason in Payment History.</p>
+                                <p className="transaction-modal-eyebrow">{t("Reject payment")}</p>
+                                <h3>{t("Payment #")}{action.settlement.id}</h3>
+                                <p>{t("The payer will see this reason in Payment History.")}</p>
                             </div>
-                            <label>
-                                Reason
-                                <textarea
+                            <label>{t("Reason")}<textarea
                                     maxLength="500"
-                                    placeholder="For example: Payment not received"
+                                    placeholder={t("For example: Payment not received")}
                                     value={reason}
                                     onChange={(event) => setReason(event.target.value)}
                                     required
                                 />
                             </label>
                             <div className="payment-action-buttons">
-                                <button type="button" onClick={() => setAction(null)} disabled={submitting}>Back</button>
+                                <button type="button" onClick={() => setAction(null)} disabled={submitting}>{t("Back")}</button>
                                 <button type="submit" className="reject-payment-button" disabled={submitting}>
-                                    {submitting ? "Rejecting…" : "Reject payment"}
+                                    {submitting ? "Rejecting…" : t("Reject payment")}
                                 </button>
                             </div>
                         </form>

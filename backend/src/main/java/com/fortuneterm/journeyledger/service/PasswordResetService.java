@@ -61,16 +61,11 @@ public class PasswordResetService {
         this.from = from;
         this.resetPage = resetPage;
         boolean localHttp = "http".equals(resetPage.getScheme())
-        && ("localhost".equalsIgnoreCase(resetPage.getHost())
-            || "127.0.0.1".equals(resetPage.getHost()));
-
-        if ((!localHttp && !"https".equals(resetPage.getScheme()))
-                || resetPage.getHost() == null
-                || resetPage.getRawFragment() != null
-                || resetPage.getRawQuery() != null
+                && ("localhost".equalsIgnoreCase(resetPage.getHost()) || "127.0.0.1".equals(resetPage.getHost()));
+        if ((!localHttp && !"https".equals(resetPage.getScheme())) || resetPage.getHost() == null
+                || resetPage.getRawFragment() != null || resetPage.getRawQuery() != null
                 || resetPage.getUserInfo() != null) {
-            throw new IllegalArgumentException(
-                    "PASSWORD_RESET_URL must be an HTTPS page URL or a local HTTP page URL");
+            throw new IllegalArgumentException("PASSWORD_RESET_URL must be an HTTPS page URL or a local HTTP page URL");
         }
         var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         var factory = new JdkClientHttpRequestFactory(client);
@@ -97,16 +92,22 @@ public class PasswordResetService {
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         try {
-            String recipient = transaction.execute(status -> users.findLockedByEmail(email)
+            ResetRecipient recipient = transaction.execute(status -> users.findLockedByEmail(email)
                     .map(user -> issueToken(user, token)).orElse(null));
             if (recipient != null) {
+                boolean vietnamese = "vi".equals(recipient.language());
+                String link = resetPage + "#" + token;
+                String subject = vietnamese ? "Đặt lại mật khẩu JourneyLedger" : "Reset your JourneyLedger password";
+                String message = vietnamese
+                        ? "Mở liên kết này để đặt lại mật khẩu:\n\n" + link
+                            + "\n\nLiên kết dùng được một lần trong 15 phút. "
+                            + "Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này."
+                        : "Open this link to reset your password:\n\n" + link
+                            + "\n\nThe link expires in 15 minutes and can be used once. "
+                            + "If you did not request it, you can ignore this email.";
                 resend.post().uri("/emails").contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("from", from, "to", List.of(recipient),
-                                "subject", "Reset your JourneyLedger password",
-                                "text", "Open this link to reset your password:\n\n"
-                                        + resetPage + "#" + token
-                                        + "\n\nThe link expires in 15 minutes and can be used once. "
-                                        + "If you did not request it, you can ignore this email."))
+                        .body(Map.of("from", from, "to", List.of(recipient.email()),
+                                "subject", subject, "text", message))
                         .retrieve().toBodilessEntity();
             }
         } catch (RestClientException e) {
@@ -116,14 +117,16 @@ public class PasswordResetService {
         }
     }
 
-    private String issueToken(User user, String token) {
+    private record ResetRecipient(String email, String language) {}
+
+    private ResetRecipient issueToken(User user, String token) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (user.getPasswordResetExpiresAt() != null && user.getPasswordResetExpiresAt().isAfter(now)) {
             return null;
         }
         user.setPasswordResetHash(hash(token));
         user.setPasswordResetExpiresAt(now.plusMinutes(TOKEN_MINUTES));
-        return user.getEmail();
+        return new ResetRecipient(user.getEmail(), user.getPreferredLanguage());
     }
 
     @Transactional

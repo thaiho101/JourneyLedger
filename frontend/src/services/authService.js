@@ -1,3 +1,4 @@
+import { t } from "../i18n/language";
 import { API_BASE_URL } from "../config";
 
 export async function login(email, password) {
@@ -56,10 +57,10 @@ export async function submitPasswordReset(path, payload) {
         body: JSON.stringify(payload)
     });
     if (response.status === 400 && path === "reset-password") {
-        throw new Error("This reset link is invalid or expired. Request a new link.");
+        throw new Error(t("This reset link is invalid or expired. Request a new link."));
     }
     if (!response.ok) {
-        throw new Error("Unable to complete the request. Please try again.");
+        throw new Error(t("Unable to complete the request. Please try again."));
     }
     return response.json();
 }

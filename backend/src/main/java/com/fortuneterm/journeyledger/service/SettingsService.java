@@ -21,6 +21,20 @@ public class SettingsService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Transactional(readOnly = true)
+    public String language(Authentication authentication) {
+        return userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new UserNotFoundException("User not found"))
+                .getPreferredLanguage();
+    }
+
+    @Transactional
+    public void updateLanguage(String language, Authentication authentication) {
+        User user = userRepository.findLockedByEmail(authentication.getName())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        user.setPreferredLanguage(language);
+    }
+
     @Transactional
     public void changePassword(ChangePasswordRequest req, Authentication authentication) {
         String email = authentication.getName();

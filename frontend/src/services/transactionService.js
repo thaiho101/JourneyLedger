@@ -1,3 +1,4 @@
+import { t } from "../i18n/language";
 import { API_BASE_URL } from "../config";
 
 export async function getTransactions(journeyId) {
@@ -14,7 +15,7 @@ export async function getTransactions(journeyId) {
     );
 
     if (!response.ok) {
-        throw new Error("Could not load transactions.");
+        throw new Error(t("Could not load transactions."));
     }
 
     return response.json();
@@ -120,6 +121,6 @@ export async function getTransactionHistory(journeyId, transactionId, signal, be
         `${API_BASE_URL}/api/journeys/${encodeURIComponent(journeyId)}/transactions${transactionPath}/history${cursor}`,
         { headers: { Authorization: `Bearer ${localStorage.getItem("authToken")}` }, signal }
     );
-    if (!response.ok) throw new Error("Unable to load transaction history.");
+    if (!response.ok) throw new Error(t("Unable to load transaction history."));
     return response.json();
 }

@@ -1,3 +1,6 @@
+import { getLocale, t } from "../i18n/language";
+import MoneyInput from "../components/MoneyInput";
+import { formatAmount, formatMoney, equalShare } from "../utils/money";
 import { FiPlus } from "react-icons/fi";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -36,7 +39,7 @@ import {
 function SummaryAmount({ amount, currency, tone }) {
     const valueRef = useRef(null);
     const amountRef = useRef(null);
-    const text = amount.toLocaleString("en-US", { minimumFractionDigits: 2 });
+    const text = formatAmount(amount, currency);
 
     useLayoutEffect(() => {
         const value = valueRef.current;
@@ -91,41 +94,66 @@ function TransactionFieldCaption({ icon, tone, children }) {
 
 function ExpenseSharingFields({
     prefix, splitType, payerId, participants, onModeChange, onPayerChange, onSplitChange,
+    hostId, onHostChange, individualPayments, onIndividualPaymentsChange,
 }) {
-    const mode = splitType === "EQUAL" || splitType === "EXACT" ? "SPLIT" : splitType;
+    const mode = ["EQUAL", "EXACT", "SELF_PAID"].includes(splitType) ? "SPLIT" : splitType;
+
+    const payerSelection = splitType === "SELF_PAID" ? "self" : individualPayments != null ? "multiple" : payerId ?? "";
+
+    function changePayer(value) {
+        if (value === "self") {
+            onSplitChange("SELF_PAID");
+            return;
+        }
+        if (splitType === "SELF_PAID") onSplitChange("EQUAL");
+        onIndividualPaymentsChange(value === "multiple" ? individualPayments ?? {} : null);
+        if (value !== "multiple") onPayerChange(value);
+    }
 
     return (
         <>
-            <div className="transaction-type-selector expense-sharing-selector" role="group" aria-label="Expense sharing">
+            <div className="transaction-type-selector expense-sharing-selector" role="group" aria-label={t("Expense sharing")}>
                 {sharingModes.map(([value, label, Icon]) => (
                     <button key={value} type="button" aria-pressed={mode === value}
                         className={mode === value ? "active" : undefined}
                         data-sharing-mode={value}
                         onClick={() => onModeChange(value)}>
                         <Icon aria-hidden="true" />
-                        <span>{label}</span>
+                        <span>{t(label)}</span>
                     </button>
                 ))}
             </div>
             {mode !== "NONE" && (
                 <div className="edit-split-settings">
                     <label htmlFor={`${prefix}-sharing-payer`}>
-                        <TransactionFieldCaption icon={<FaRegUser />} tone="field-blue">Paid by</TransactionFieldCaption>
-                        <select id={`${prefix}-sharing-payer`} value={payerId}
-                            onChange={(event) => onPayerChange(event.target.value)}>
-                            <option value="">Select payer</option>
+                        <TransactionFieldCaption icon={<FaRegUser />} tone="field-blue">{t("Paid by")}</TransactionFieldCaption>
+                        <select id={`${prefix}-sharing-payer`} value={payerSelection}
+                            onChange={(event) => changePayer(event.target.value)}>
+                            <option value="">{t("Select payer")}</option>
+                            {mode === "SPLIT" && <>
+                                <option value="multiple">{t("Multiple people paid")}</option>
+                                <option value="self">{t("Everyone paid their share")}</option>
+                            </>}
                             {participants.map(({ userId, firstName, lastName }) => (
                                 <option key={userId} value={userId}>{firstName} {lastName}</option>
                             ))}
                         </select>
                     </label>
+                    {mode === "TREAT" && (
+                        <label htmlFor={`${prefix}-treat-host`}>{t("Who covers the cost?")}<select id={`${prefix}-treat-host`} value={hostId}
+                                onChange={(event) => onHostChange(event.target.value)}>
+                                <option value="">{t("Same as payer")}</option>
+                                {participants.map(({ userId, firstName, lastName }) => (
+                                    <option key={userId} value={userId}>{firstName} {lastName}</option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                     {mode === "SPLIT" && (
-                        <label htmlFor={`${prefix}-sharing-method`}>
-                            Split method
-                            <select id={`${prefix}-sharing-method`} value={splitType}
+                        <label htmlFor={`${prefix}-sharing-method`}>{t("Split method")}<select id={`${prefix}-sharing-method`} value={splitType === "SELF_PAID" ? "EQUAL" : splitType} disabled={splitType === "SELF_PAID"}
                                 onChange={(event) => onSplitChange(event.target.value)}>
-                                <option value="EQUAL">{splitMethods.EQUAL}</option>
-                                <option value="EXACT">{splitMethods.EXACT}</option>
+                                <option value="EQUAL">{t(splitMethods.EQUAL)}</option>
+                                <option value="EXACT">{t(splitMethods.EXACT)}</option>
                             </select>
                         </label>
                     )}
@@ -135,10 +163,31 @@ function ExpenseSharingFields({
     );
 }
 
+function IndividualPaymentFields({ payments, onChange, people, currency }) {
+    if (payments == null) return null;
+    return (
+        <fieldset className="individual-payment-fields">
+            <legend>{t("Amount each person paid at the time")}</legend>
+            {people.map(({ userId, firstName, lastName }) => (
+                <label key={userId}>
+                    {firstName} {lastName}
+                    <MoneyInput currency={currency} min="0" value={payments[userId] ?? ""}
+                        onChange={(event) => onChange({ ...payments, [userId]: event.target.value })} />
+                </label>
+            ))}
+        </fieldset>
+    );
+}
+
 function treatedGroupText(transaction) {
+    const host = transaction.splits?.[0];
+    if (host) {
+        const hostName = [host.firstName, host.lastName].filter(Boolean).join(" ") || host.email;
+        return t("{host} treated the group. {payer} paid upfront.", { host: hostName, payer: transaction.paidByName || t("The payer") });
+    }
     return transaction.paidByName
-        ? `${transaction.paidByName} treated the group.`
-        : "This expense was a group treat.";
+        ? t("{payer} treated the group.", { payer: transaction.paidByName })
+        : t("This expense was a group treat.");
 }
 
 
@@ -217,6 +266,10 @@ function TransactionPage() {
     const [balanceLoading, setBalanceLoading] = useState(true);
     const [balanceError, setBalanceError] = useState("");
 
+    const [newPayments, setNewPayments] = useState(null);
+    const [editPayments, setEditPayments] = useState(null);
+    const [treatHostId, setTreatHostId] = useState("");
+    const [editTreatHostId, setEditTreatHostId] = useState("");
     const [paidByUserId, setPaidByUserId] = useState("");
     const [splitType, setSplitType] = useState("NONE");
     const [selectedParticipantIds, setSelectedParticipantIds] = useState([]);
@@ -376,7 +429,7 @@ function TransactionPage() {
         document.body.style.overflow = "hidden";
 
         function handleKeyDown(event) {
-            if (event.key === "Escape") {
+            if (event.key === "Escape" && !document.querySelector(".balance-report-dialog[open]")) {
                 if (isBalanceModalOpen) {
                     setIsBalanceModalOpen(false);
                     setBalanceInitialTab("balance");
@@ -410,7 +463,7 @@ function TransactionPage() {
             setJourneyDebts(balanceData.debts || []);
         } catch (error) {
             console.error("Load journey balance failed:", error);
-            setBalanceError("Balance could not be loaded.");
+            setBalanceError(t("Balance could not be loaded."));
         } finally {
             setBalanceLoading(false);
         }
@@ -446,11 +499,14 @@ function TransactionPage() {
 
     function clearSplitConfiguration() {
         setSplitType("NONE");
+        setTreatHostId("");
+        setNewPayments(null);
         setSelectedParticipantIds([]);
         setExactSplitAmounts({});
     }
 
     function changeNewSharingMode(mode) {
+        if (mode !== "SPLIT") setNewPayments(null);
         setShouldSplit(mode !== "NONE");
         if (mode === "NONE") {
             setPaidByUserId("");
@@ -491,18 +547,18 @@ function TransactionPage() {
         const type = newTransactionType;
 
         if (newTransactionAmount === "" || !Number.isFinite(amount) || amount <= 0) {
-            alert("❗ Please enter an amount greater than zero.");
+            alert(t("❗ Please enter an amount greater than zero."));
             return;
         }
 
         if (type === "EXPENSE" && shouldSplit) {
-            if (paidByUserId === "") {
-                alert("❗ Please select who paid for this expense.");
+            if (splitType !== "SELF_PAID" && newPayments == null && paidByUserId === "") {
+                alert(t("❗ Please select who paid for this expense."));
                 return;
             }
 
             if (splitType !== "TREAT" && selectedParticipantIds.length === 0) {
-                alert("❗ Please select at least one participant.");
+                alert(t("❗ Please select at least one participant."));
                 return;
             }
 
@@ -512,7 +568,7 @@ function TransactionPage() {
                 );
 
                 if (hasInvalidShare) {
-                    alert("❗ Every custom amount must be greater than zero.");
+                    alert(t("❗ Every custom amount must be greater than zero."));
                     return;
                 }
 
@@ -524,16 +580,19 @@ function TransactionPage() {
                 );
 
                 if (splitCents !== expenseCents) {
-                    alert("❗ Custom amounts must add up to the expense amount.");
+                    alert(t("❗ Custom amounts must add up to the expense amount."));
                     return;
                 }
             }
         }
 
         const splits =
-            type === "EXPENSE" && shouldSplit && splitType !== "TREAT"
+            type === "EXPENSE" && shouldSplit && splitType === "TREAT" && treatHostId
+                ? [{ userId: Number(treatHostId) }]
+                : type === "EXPENSE" && shouldSplit && splitType !== "TREAT"
                 ? selectedParticipantIds.map((userId) => ({
                     userId,
+                    paidAmount: newPayments == null ? null : Number(newPayments[userId] || 0),
                     shareAmount:
                         splitType === "EXACT"
                             ? Number(exactSplitAmounts[userId])
@@ -549,7 +608,7 @@ function TransactionPage() {
             transactionDate,
             category,
             paidByUserId:
-                type === "EXPENSE" && shouldSplit
+                type === "EXPENSE" && shouldSplit && splitType !== "SELF_PAID" && newPayments == null
                     ? Number(paidByUserId)
                     : null,
             splitType:
@@ -569,15 +628,15 @@ function TransactionPage() {
             await refreshCategorySummary();
             await refreshJourneyBalance();
             closeAddTransactionModal();
-            alert("✅ Transaction added successfully!");
+            alert(t("✅ Transaction added successfully!"));
         } catch (error) {
             console.error("Create transaction failed:", error);
-            alert(`❗ ${error.message || "Failed to create transaction"}`);
+            alert(`❗ ${error.message || t("Failed to create transaction")}`);
         }
     }
 
     async function handleDeleteTransaction(transactionId) {
-        const confirmed = confirm("🗑️ Are you sure you want to delete this transaction?");
+        const confirmed = confirm(t("🗑️ Are you sure you want to delete this transaction?"));
         if (!confirmed) {
             return
         }
@@ -589,9 +648,9 @@ function TransactionPage() {
             await refreshCategorySummary();
             await refreshJourneyBalance();
 
-            alert("✅ Transaction deleted successfully!");
+            alert(t("✅ Transaction deleted successfully!"));
         } catch (error) {
-            alert("❌ Delete failed! Please try again.");
+            alert(t("❌ Delete failed! Please try again."));
         }
 
 
@@ -616,10 +675,14 @@ function TransactionPage() {
         setEditDescription(transaction.description);
         setEditDepositAmount(deposit);
         setEditExpenseAmount(expense);
+        setEditPayments(transaction.splits?.some((split) => split.paidAmount != null)
+            ? Object.fromEntries(transaction.splits.map((split) => [split.userId, split.paidAmount]))
+            : null);
+        setEditTreatHostId(transaction.splitType === "TREAT" ? transaction.splits?.[0]?.userId ?? "" : "");
         setEditingSplitConfiguration({
             paidByUserId: transaction.paidByUserId || transaction.createdByUserId || "",
             splitType: transaction.splitType || "NONE",
-            splits: (transaction.splits || []).map((split) => ({
+            splits: (transaction.splitType === "TREAT" ? [] : transaction.splits || []).map((split) => ({
                 userId: split.userId,
                 shareAmount: split.shareAmount,
             })),
@@ -627,6 +690,7 @@ function TransactionPage() {
     }
 
     function changeEditSharingMode(mode) {
+        if (mode !== "SPLIT") setEditPayments(null);
         setEditingSplitConfiguration((current) => {
             if (mode === "NONE") {
                 return {
@@ -637,7 +701,7 @@ function TransactionPage() {
             }
 
             if (mode === "TREAT") return { ...current, splitType: "TREAT" };
-            if (current.splitType === "EQUAL" || current.splitType === "EXACT") return current;
+            if (["EQUAL", "EXACT", "SELF_PAID"].includes(current.splitType)) return current;
 
             return {
                 paidByUserId: current.paidByUserId || "",
@@ -693,7 +757,7 @@ function TransactionPage() {
     }
 
     async function handleSaveTransaction(transactionId) {
-        const confirmed = confirm("Save changes to this transaction?");
+        const confirmed = confirm(t("Save changes to this transaction?"));
 
         if (!confirmed) {
             return;
@@ -703,12 +767,12 @@ function TransactionPage() {
         const hasExpense = editExpenseAmount !== "";
 
         if (hasBudget && hasExpense) {
-            alert("❗ Please enter either Budget or Expense, not both.");
+            alert(t("❗ Please enter either Budget or Expense, not both."));
             return;
         }
 
         if (!hasBudget && !hasExpense) {
-            alert("❗ Please enter a Budget or Expense amount.");
+            alert(t("❗ Please enter a Budget or Expense amount."));
             return;
         }
 
@@ -724,7 +788,7 @@ function TransactionPage() {
         }
 
         if (amount < 0) {
-            alert("Please type a positive number");
+            alert(t("Please type a positive number"));
             return;
         }
 
@@ -732,13 +796,13 @@ function TransactionPage() {
             type === "EXPENSE"
             && editingSplitConfiguration.splitType !== "NONE";
 
-        if (hasSplit && editingSplitConfiguration.paidByUserId === "") {
-            alert("❗ Please select who paid for this expense.");
+        if (hasSplit && editingSplitConfiguration.splitType !== "SELF_PAID" && editPayments == null && editingSplitConfiguration.paidByUserId === "") {
+            alert(t("❗ Please select who paid for this expense."));
             return;
         }
 
         if (hasSplit && editingSplitConfiguration.splitType !== "TREAT" && editingSplitConfiguration.splits.length === 0) {
-            alert("❗ Please select at least one participant.");
+            alert(t("❗ Please select at least one participant."));
             return;
         }
 
@@ -748,7 +812,7 @@ function TransactionPage() {
             );
 
             if (hasInvalidShare) {
-                alert("❗ Every custom amount must be greater than zero.");
+                alert(t("❗ Every custom amount must be greater than zero."));
                 return;
             }
 
@@ -759,15 +823,18 @@ function TransactionPage() {
             );
 
             if (splitCents !== expenseCents) {
-                alert("❗ Custom amounts must add up to the expense amount.");
+                alert(t("❗ Custom amounts must add up to the expense amount."));
                 return;
             }
         }
 
         try {
-            const normalizedSplits = hasSplit && editingSplitConfiguration.splitType !== "TREAT"
+            const normalizedSplits = hasSplit && editingSplitConfiguration.splitType === "TREAT" && editTreatHostId
+                ? [{ userId: Number(editTreatHostId) }]
+                : hasSplit && editingSplitConfiguration.splitType !== "TREAT"
                 ? editingSplitConfiguration.splits.map((split) => ({
                     userId: split.userId,
+                    paidAmount: editPayments == null ? null : Number(editPayments[split.userId] || 0),
                     shareAmount:
                         editingSplitConfiguration.splitType === "EXACT"
                             ? Number(split.shareAmount)
@@ -783,7 +850,7 @@ function TransactionPage() {
             transactionDate: editTransactionDate,
             category: editCategory,
             paidByUserId:
-                hasSplit
+                hasSplit && editingSplitConfiguration.splitType !== "SELF_PAID" && editPayments == null
                     ? Number(editingSplitConfiguration.paidByUserId)
                     : null,
 
@@ -807,10 +874,10 @@ function TransactionPage() {
 
             closeEditModal();
             setCategory("");
-            alert("✅ Changes saved successfully!")
+            alert(t("✅ Changes saved successfully!"))
         } catch (error) {
             console.error("Save transaction failed:", error);
-            alert(`❗ ${error.message || "Save transaction failed"}`);
+            alert(`❗ ${error.message || t("Save transaction failed")}`);
         }
     }
 
@@ -819,7 +886,7 @@ function TransactionPage() {
     const balance = totalDeposit - totalExpense;
 
     function formatDate(dateString) {
-        return new Date(dateString).toLocaleString();
+        return new Date(dateString).toLocaleString(getLocale());
     }
 
     function getAmountClass(amount, isCurrentType) {
@@ -935,7 +1002,7 @@ function TransactionPage() {
             timeZone: "UTC", // Prevents timezone shifts
         };
 
-        return new Intl.DateTimeFormat("en-US", options).format(dateObj);
+        return new Intl.DateTimeFormat(getLocale(), options).format(dateObj);
     }
 
 
@@ -961,7 +1028,7 @@ function TransactionPage() {
                 onClick={openBalanceModal}
             >
                 <FaBalanceScale aria-hidden="true" />
-                <span>Trip Balance</span>
+                <span>{t("Trip Balance")}</span>
                 {tripActionCount > 0 && (
                     <span className="balance-trigger-badge">{tripActionCount}</span>
                 )}
@@ -971,20 +1038,20 @@ function TransactionPage() {
         <div className="page-container">
 
             <div className="summary-card">
-                <h2 className="summary-title">Summary</h2>
+                <h2 className="summary-title">{t("Summary")}</h2>
                 <div className="summary-content">
                     <div className="summary-item">
-                        <div className="summary-label">Journey Budget</div>
+                        <div className="summary-label">{t("Journey Budget")}</div>
                         <SummaryAmount amount={totalDeposit} currency={currency} tone="totalDeposit" />
                     </div>
 
                     <div className="summary-item">
-                        <div className="summary-label">Total Expenses</div>
+                        <div className="summary-label">{t("Total Expenses")}</div>
                         <SummaryAmount amount={totalExpense} currency={currency} tone="totalExpense" />
                     </div>
                     
                     <div className="summary-item summary-item-balance">
-                        <div className="summary-label">Remaining Balance</div>
+                        <div className="summary-label">{t("Remaining Balance")}</div>
                         <SummaryAmount amount={balance} currency={currency} />
                     </div>
                 </div>
@@ -992,22 +1059,20 @@ function TransactionPage() {
             </div>
 
             <div className="category-summary-card">
-                <h4>Category Breakdown ({currency})</h4>
+                <h4>{t("Category Breakdown (")}{currency})</h4>
                 {completedCategorySummary.map((item) => (
                     <div key={item.category} className={`category-summary-row ${item.category.toLowerCase()}`}>
                         <div className={`category-info ${item.category.toLowerCase()}`}>
                             <span className="category-icon">
                                 {getCategoryIcon(item.category)}
                             </span>
-                            <span className="category-name">{item.category.charAt(0).toUpperCase() + item.category.slice(1).toLowerCase()}</span>
+                            <span className="category-name">{(item.category === "FOOD" ? t("Food & Drinks") : item.category.charAt(0).toUpperCase() + item.category.slice(1).toLowerCase())}</span>
                         </div>
 
                         <div className="category-amount-percentage">
 
                             <span className="category-amount">
-                                {Number(item.totalExpense).toLocaleString("en-US", {
-                                    minimumFractionDigits: 2
-                                })}
+                                {formatAmount(item.totalExpense, currency)}
                             </span>
 
                             <span className="category-percentage">
@@ -1022,40 +1087,43 @@ function TransactionPage() {
 
             <div className="add-transaction-toolbar">
                 <div>
-                    <h2>Transactions</h2>
-                    <p>Add and manage expenses or journey budgets.</p>
+                    <h2>{t("Transactions")}</h2>
+                    <p>{t("Add and manage expenses or journey budgets.")}</p>
                 </div>
 
                 <div className="transaction-toolbar-actions">
                     <button type="button" className="transaction-history-button" onClick={() => setHistoryTarget({})}>
-                        <FaHistory aria-hidden="true" />
-                        Transaction history
-                    </button>
+                        <FaHistory aria-hidden="true" />{t("Transaction history")}</button>
                     <button
                         type="button"
                         className="btn-primary add-transaction-button"
                         onClick={openAddTransactionModal}
                     >
-                        <FiPlus aria-hidden="true" />
-                        Add Transaction
-                    </button>
+                        <FiPlus aria-hidden="true" />{t("Add Transaction")}</button>
                 </div>
             </div>
 
-            <TripBalanceModal
+            {isBalanceModalOpen && <TripBalanceModal
+                key={`${balanceInitialTab}-${focusPaymentId ?? ""}`}
+                journeyName={journeyName}
                 journeyId={journeyId}
-                isOpen={isBalanceModalOpen}
                 initialTab={balanceInitialTab}
                 focusPaymentId={focusPaymentId}
                 onClose={() => {
                     setIsBalanceModalOpen(false);
                     setBalanceInitialTab("balance");
                 }}
+                participants={participants}
+                transactions={transactions}
+                onTransaction={(transaction) => {
+                    setIsBalanceModalOpen(false);
+                    setTransactionDetails(transaction);
+                }}
                 debts={journeyDebts}
                 balanceLoading={balanceLoading}
                 balanceError={balanceError}
                 refreshBalance={refreshJourneyBalance}
-            />
+            />}
 
             {isAddModalOpen && (
                 <div
@@ -1076,15 +1144,15 @@ function TransactionPage() {
                     >
                         <div className="transaction-modal-header">
                             <div>
-                                <p className="transaction-modal-eyebrow">New transaction</p>
-                                <h2 id="add-transaction-title">Add Transaction</h2>
+                                <p className="transaction-modal-eyebrow">{t("New transaction")}</p>
+                                <h2 id="add-transaction-title">{t("Add Transaction")}</h2>
                             </div>
 
                             <button
                                 type="button"
                                 className="transaction-modal-close"
                                 onClick={closeAddTransactionModal}
-                                aria-label="Close add transaction"
+                                aria-label={t("Close add transaction")}
                             >
                                 ×
                             </button>
@@ -1093,15 +1161,13 @@ function TransactionPage() {
                         <div className="transaction-modal-body">
                             <div className="edit-transaction-grid">
                                 <div className="modal-form-row modal-form-row-full">
-                                    <label>Transaction type</label>
+                                    <label>{t("Transaction type")}</label>
                                     <div className="transaction-type-selector">
                                         <button
                                             type="button"
                                             className={newTransactionType === "EXPENSE" ? "active" : ""}
                                             onClick={() => setNewTransactionType("EXPENSE")}
-                                        >
-                                            Expense
-                                        </button>
+                                        >{t("Expense")}</button>
                                         <button
                                             type="button"
                                             className={newTransactionType === "DEPOSIT" ? "active" : ""}
@@ -1111,24 +1177,20 @@ function TransactionPage() {
                                                 setPaidByUserId("");
                                                 clearSplitConfiguration();
                                             }}
-                                        >
-                                            Budget
-                                        </button>
+                                        >{t("Budget")}</button>
                                     </div>
                                 </div>
 
                                 <div className="modal-form-row">
                                     <label htmlFor="new-transaction-amount">
-                                        <TransactionFieldCaption icon={<FaWallet />} tone={newTransactionType === "DEPOSIT" ? "deposit-color" : "expense-color"}>Amount</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={<FaWallet />} tone={newTransactionType === "DEPOSIT" ? "deposit-color" : "expense-color"}>{t("Amount")}</TransactionFieldCaption>
                                     </label>
                                     <div className="transaction-amount-input">
                                         <span>{currency}</span>
-                                        <input
+                                        <MoneyInput
                                             id="new-transaction-amount"
-                                            type="number"
+                                            currency={currency}
                                             min="0.01"
-                                            step="0.01"
-                                            placeholder="0.00"
                                             value={newTransactionAmount}
                                             onChange={(event) => setNewTransactionAmount(event.target.value)}
                                             required
@@ -1137,7 +1199,7 @@ function TransactionPage() {
                                 </div>
 
                                 <div className="modal-form-row">
-                                    <label htmlFor="new-transaction-currency">Currency</label>
+                                    <label htmlFor="new-transaction-currency">{t("Currency")}</label>
                                     <select id="new-transaction-currency" value={currency} disabled>
                                         <option value={currency}>{currency}</option>
                                     </select>
@@ -1145,7 +1207,7 @@ function TransactionPage() {
 
                                 <div className="modal-form-row">
                                     <label htmlFor="new-transaction-date">
-                                        <TransactionFieldCaption icon={<FaCalendarAlt />} tone="field-blue">Date</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={<FaCalendarAlt />} tone="field-blue">{t("Date")}</TransactionFieldCaption>
                                     </label>
                                     <input
                                         id="new-transaction-date"
@@ -1158,7 +1220,7 @@ function TransactionPage() {
 
                                 <div className="modal-form-row">
                                     <label htmlFor="new-transaction-category">
-                                        <TransactionFieldCaption icon={getCategoryIcon(category)} tone={(category || "OTHER").toLowerCase()}>Category</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={getCategoryIcon(category)} tone={(category || "OTHER").toLowerCase()}>{t("Category")}</TransactionFieldCaption>
                                     </label>
                                     <select
                                         id="new-transaction-category"
@@ -1166,25 +1228,25 @@ function TransactionPage() {
                                         onChange={(event) => setCategory(event.target.value)}
                                         required
                                     >
-                                        <option value="">Select category</option>
-                                        <option value="TRANSPORTATION">Transportation</option>
-                                        <option value="ACCOMMODATION">Accommodation</option>
-                                        <option value="FOOD">Food</option>
-                                        <option value="ENTERTAINMENT">Entertainment</option>
-                                        <option value="SHOPPING">Shopping</option>
-                                        <option value="INSURANCE">Insurance</option>
-                                        <option value="OTHER">Other</option>
+                                        <option value="">{t("Select category")}</option>
+                                        <option value="TRANSPORTATION">{t("Transportation")}</option>
+                                        <option value="ACCOMMODATION">{t("Accommodation")}</option>
+                                        <option value="FOOD">{t("Food & Drinks")}</option>
+                                        <option value="ENTERTAINMENT">{t("Entertainment")}</option>
+                                        <option value="SHOPPING">{t("Shopping")}</option>
+                                        <option value="INSURANCE">{t("Insurance")}</option>
+                                        <option value="OTHER">{t("Other")}</option>
                                     </select>
                                 </div>
 
                                 <div className="modal-form-row modal-form-row-full">
                                     <label htmlFor="new-transaction-description">
-                                        <TransactionFieldCaption icon={<FaRegStickyNote />} tone="field-slate">Description</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={<FaRegStickyNote />} tone="field-slate">{t("Description")}</TransactionFieldCaption>
                                     </label>
                                     <input
                                         id="new-transaction-description"
                                         type="text"
-                                        placeholder="What was this transaction for?"
+                                        placeholder={t("What was this transaction for?")}
                                         value={description}
                                         onChange={(event) => setDescription(event.target.value)}
                                     />
@@ -1194,6 +1256,10 @@ function TransactionPage() {
                                     <div className="edit-split-section modal-form-row-full">
                                         <ExpenseSharingFields
                                             prefix="new"
+                                            hostId={treatHostId}
+                                            onHostChange={setTreatHostId}
+                                            individualPayments={newPayments}
+                                            onIndividualPaymentsChange={setNewPayments}
                                             splitType={shouldSplit ? splitType : "NONE"}
                                             payerId={paidByUserId}
                                             participants={participants}
@@ -1201,12 +1267,18 @@ function TransactionPage() {
                                             onPayerChange={setPaidByUserId}
                                             onSplitChange={(value) => {
                                                 setSplitType(value);
+                                                if (value === "SELF_PAID") setNewPayments(null);
                                                 if (value === "EQUAL") setExactSplitAmounts({});
                                             }}
                                         />
                                         {shouldSplit && splitType !== "TREAT" && (
                                             <div className="edit-split-content">
-                                                <div className="split-explanation">
+                                                {newPayments != null ? (
+                                                    <IndividualPaymentFields payments={newPayments} onChange={setNewPayments}
+                                                        people={participants.filter(({ userId }) => selectedParticipantIds.includes(userId))} currency={currency} />
+                                                ) : splitType === "SELF_PAID" ? (
+                                                    <p className="split-explanation">{t("Each selected person paid their share. No repayment is due.")}</p>
+                                                ) : <div className="split-explanation">
                                                     <strong>
                                                         {participants.find(
                                                             (participant) =>
@@ -1219,34 +1291,32 @@ function TransactionPage() {
                                                                 (participant) =>
                                                                     participant.userId === Number(paidByUserId)
                                                             ).lastName}`.trim()
-                                                            : "The selected payer"}
-                                                        {` paid ${Number(newTransactionAmount || 0).toFixed(2)} ${currency} upfront.`}
+                                                            : t("The selected payer")}
+                                                        { " " + t("paid {amount} upfront.", { amount: formatMoney(newTransactionAmount || 0, currency) })}
                                                     </strong>
                                                     <span>
                                                         {splitType === "EQUAL"
                                                             ? selectedParticipantIds.length > 0
-                                                                ? `${selectedParticipantIds.length} people selected · approximately ${(Number(newTransactionAmount || 0) / selectedParticipantIds.length).toFixed(2)} ${currency} per person`
-                                                                : "Select at least one person to calculate each share."
-                                                            : "Enter the part of the total bill each person should be responsible for."}
+                                                                ? t("{count} selected · approximately {amount} per person", { count: selectedParticipantIds.length, amount: formatMoney(Number(newTransactionAmount || 0) / selectedParticipantIds.length, currency) })
+                                                                : t("Select at least one person to calculate each share.")
+                                                            : t("Enter the part of the total bill each person should be responsible for.")}
                                                     </span>
-                                                </div>
+                                                </div>}
 
                                                 <div className="edit-participants-header">
                                                     <div>
-                                                        <h3>Who should share this expense?</h3>
+                                                        <h3>{t("Who should share this expense?")}</h3>
                                                         <p>
-                                                            {splitType === "EQUAL"
-                                                                ? "The total will be divided equally among the selected people."
-                                                                : "Enter each selected person’s share of the total bill."}
+                                                            {splitType !== "EXACT"
+                                                                ? t("The total will be divided equally among the selected people.")
+                                                                : t("Enter each selected person’s share of the total bill.")}
                                                         </p>
                                                     </div>
                                                     <button
                                                         type="button"
                                                         className="edit-include-everyone"
                                                         onClick={selectAllParticipants}
-                                                    >
-                                                        Include everyone
-                                                    </button>
+                                                    >{t("Include everyone")}</button>
                                                 </div>
 
                                                 <div className="edit-participant-list">
@@ -1274,11 +1344,9 @@ function TransactionPage() {
                                                                 {splitType === "EXACT" && isSelected && (
                                                                     <div className="edit-exact-amount">
                                                                         <span>{currency}</span>
-                                                                        <input
-                                                                            type="number"
+                                                                        <MoneyInput
+                                                                            currency={currency}
                                                                             min="0.01"
-                                                                            step="0.01"
-                                                                            placeholder="0.00"
                                                                             value={exactSplitAmounts[participant.userId] || ""}
                                                                             onChange={(event) =>
                                                                                 setExactSplitAmounts((current) => ({
@@ -1290,13 +1358,12 @@ function TransactionPage() {
                                                                     </div>
                                                                 )}
 
-                                                                {splitType === "EQUAL" && isSelected && (
+                                                                {splitType !== "EXACT" && isSelected && (
                                                                     <div className="equal-share-amount">
-                                                                        <small>Estimated share</small>
+                                                                        <small>{t("Share")}</small>
                                                                         <strong>
-                                                                            ≈ {selectedParticipantIds.length > 0
-                                                                                ? (Number(newTransactionAmount || 0) / selectedParticipantIds.length).toFixed(2)
-                                                                                : "0.00"} {currency}
+                                                                            {formatMoney(equalShare(newTransactionAmount, currency, selectedParticipantIds.length,
+                                                                                selectedParticipantIds.indexOf(participant.userId)), currency)}
                                                                         </strong>
                                                                     </div>
                                                                 )}
@@ -1307,15 +1374,15 @@ function TransactionPage() {
 
                                                 {splitType === "EXACT" && (
                                                     <div className="edit-split-total">
-                                                        <span>Assigned</span>
+                                                        <span>{t("Assigned")}</span>
                                                         <strong>
-                                                            {selectedParticipantIds.reduce(
+                                                            {formatMoney(selectedParticipantIds.reduce(
                                                                 (total, userId) =>
                                                                     total + Number(exactSplitAmounts[userId] || 0),
                                                                 0
-                                                            ).toFixed(2)} {currency}
+                                                            ), currency)}
                                                             {" / "}
-                                                            {Number(newTransactionAmount || 0).toFixed(2)} {currency}
+                                                            {formatMoney(newTransactionAmount || 0, currency)}
                                                         </strong>
                                                     </div>
                                                 )}
@@ -1331,12 +1398,8 @@ function TransactionPage() {
                                 type="button"
                                 className="cancel-button"
                                 onClick={closeAddTransactionModal}
-                            >
-                                Cancel
-                            </button>
-                            <button type="submit" className="save-button">
-                                Add Transaction
-                            </button>
+                            >{t("Cancel")}</button>
+                            <button type="submit" className="save-button">{t("Add Transaction")}</button>
                         </div>
                     </form>
                 </div>
@@ -1354,13 +1417,13 @@ function TransactionPage() {
                 <table className="transaction-table">
                     <thead>
                         <tr>
-                            <th className="fixed-col-date">Date</th>
-                            <th>Category</th>
-                            <th>Description</th>
-                            <th>Budget</th>
-                            <th>Expense</th>
-                            <th className="hide-on-mobile">Currency</th>
-                            <th>Actions</th>
+                            <th className="fixed-col-date">{t("Date")}</th>
+                            <th>{t("Category")}</th>
+                            <th>{t("Description")}</th>
+                            <th>{t("Budget")}</th>
+                            <th>{t("Expense")}</th>
+                            <th className="hide-on-mobile">{t("Currency")}</th>
+                            <th>{t("Actions")}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1368,14 +1431,14 @@ function TransactionPage() {
                             <tr key={transaction.id} id={`transaction-${transaction.id}`}
                                 tabIndex={String(transaction.id) === String(focusTransactionId) ? -1 : undefined}>
                                 <td className="fixed-col-date">{formatDate(transaction.transactionDate)}</td>
-                                <td>{transaction.category.charAt(0).toUpperCase() + transaction.category.slice(1).toLowerCase()}</td>
+                                <td>{(transaction.category === "FOOD" ? t("Food & Drinks") : transaction.category.charAt(0).toUpperCase() + transaction.category.slice(1).toLowerCase())}</td>
                                 <td>
                                     <div className={`transaction-description${transaction.splitType === "TREAT" ? " has-treat" : ""}`}>
                                         {transaction.description}
                                         {transaction.splitType === "TREAT" && (
                                             <button type="button" className="transaction-treat-trigger"
                                                 onClick={(event) => toggleTransactionActions(event, transaction, "treat")}
-                                                aria-label="Show who treated the group"
+                                                aria-label={t("Show who treated the group")}
                                                 aria-expanded={actionMenu?.transaction.id === transaction.id && actionMenu.kind === "treat"}>
                                                 <span aria-hidden="true">🎁</span>
                                             </button>
@@ -1384,13 +1447,13 @@ function TransactionPage() {
                                 </td>
                                 <td className={getAmountClass(transaction.amount, transaction.type === "DEPOSIT" ? "DEPOSIT" : null)}>
                                     {transaction.type === "DEPOSIT"
-                                        ? Number(transaction.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })
-                                        : (0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                                        ? formatAmount(transaction.amount, transaction.currency)
+                                        : formatAmount(0, transaction.currency)}
                                 </td>
                                 <td className={getAmountClass(transaction.amount, transaction.type === "EXPENSE" ? "EXPENSE" : null)}>
                                     {transaction.type === "EXPENSE"
-                                        ? Number(transaction.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })
-                                        : (0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                                        ? formatAmount(transaction.amount, transaction.currency)
+                                        : formatAmount(0, transaction.currency)}
                                 </td>
                                 <td className="hide-on-mobile">{transaction.currency}</td>
                                 <td className="action-buttons">
@@ -1398,7 +1461,7 @@ function TransactionPage() {
                                         type="button"
                                         className="transaction-action-trigger"
                                         onClick={(event) => toggleTransactionActions(event, transaction)}
-                                        aria-label={`Actions for transaction ${transaction.id}`}
+                                        aria-label={t("Actions for transaction {id}", { id: transaction.id })}
                                         aria-expanded={actionMenu?.transaction.id === transaction.id && actionMenu.kind === "actions"}
                                         aria-controls={actionMenu?.transaction.id === transaction.id && actionMenu.kind === "actions" ? "transaction-action-panel" : undefined}
                                     >
@@ -1414,7 +1477,7 @@ function TransactionPage() {
             {actionMenu && createPortal(
                 <div id="transaction-action-panel" ref={actionMenuRef} style={actionMenu.style}
                     className="transaction-action-panel" role="group" tabIndex={-1}
-                    aria-label={actionMenu.kind === "treat" ? "Group treat" : "Transaction actions"}
+                    aria-label={actionMenu.kind === "treat" ? t("Group treat") : t("Transaction actions")}
                     onBlur={(event) => {
                         if (!event.currentTarget.contains(event.relatedTarget)
                             && event.relatedTarget !== actionMenu.trigger) setActionMenu(null);
@@ -1426,16 +1489,16 @@ function TransactionPage() {
                         detailsTriggerRef.current = actionMenu.trigger;
                         setTransactionDetails(actionMenu.transaction);
                         setActionMenu(null);
-                    }}>Details</button>
+                    }}>{t("Details")}</button>
                     {canEditTransactions && <>
                         <button type="button" onClick={() => {
                             handleEditTransaction(actionMenu.transaction);
                             setActionMenu(null);
-                        }}>Edit</button>
+                        }}>{t("Edit")}</button>
                         <button type="button" className="transaction-action-delete" onClick={() => {
                             handleDeleteTransaction(actionMenu.transaction.id);
                             setActionMenu(null);
-                        }}>Delete</button>
+                        }}>{t("Delete")}</button>
                     </>}
                     </>}
                 </div>, document.body
@@ -1455,8 +1518,8 @@ function TransactionPage() {
                             || event.clientY < rect.top || event.clientY >= rect.bottom) event.currentTarget.close();
                     }}>
                     <header className="transaction-details-heading">
-                        <h2 id="transaction-details-title">Transaction details</h2>
-                        <button type="button" aria-label="Close details"
+                        <h2 id="transaction-details-title">{t("Transaction details")}</h2>
+                        <button type="button" aria-label={t("Close details")}
                             onClick={() => detailsDialogRef.current.close()}>×</button>
                     </header>
                     <div className="transaction-details-summary">
@@ -1475,22 +1538,23 @@ function TransactionPage() {
                         </strong>
                     </div>
                     <dl>
-                        <dt><FaRegUser aria-hidden="true" /> Added by</dt><dd>{transactionDetails.createdByName || "Unknown"}</dd>
-                        <dt><FaWallet className="transaction-details-wallet" aria-hidden="true" /> Paid by</dt><dd>{transactionDetails.paidByName || "Unknown"}</dd>
-                        <dt><FaCalendarAlt aria-hidden="true" /> Transaction date</dt>
+                        <dt><FaRegUser aria-hidden="true" />{" "}{t("Added by")}</dt><dd>{transactionDetails.createdByName || "Unknown"}</dd>
+                        <dt><FaWallet className="transaction-details-wallet" aria-hidden="true" />{" "}{t("Paid by")}</dt><dd>{transactionDetails.paidByName || (transactionDetails.splitType === "SELF_PAID" ? t("Each participant")
+                            : transactionDetails.splits?.some((split) => split.paidAmount != null) ? t("Multiple people") : "Unknown")}</dd>
+                        <dt><FaCalendarAlt aria-hidden="true" />{" "}{t("Transaction date")}</dt>
                         <dd>{transactionDetails.transactionDate ? formatDate(transactionDetails.transactionDate) : "Unknown"}</dd>
                     </dl>
                     {transactionDetails.type === "EXPENSE" && (
                         <section className="transaction-split-details" aria-labelledby="transaction-split-title">
-                            <h3 id="transaction-split-title"><FaUsers aria-hidden="true" /> Split details</h3>
+                            <h3 id="transaction-split-title"><FaUsers aria-hidden="true" />{" "}{t("Split details")}</h3>
                             <p className="transaction-split-method">
                                 {transactionDetails.splitType === "NONE"
-                                    ? "Not split"
-                                    : splitMethods[transactionDetails.splitType] ?? "Split method unavailable"}
+                                    ? t("Not split")
+                                    : (transactionDetails.splitType === "SELF_PAID" ? t("Everyone paid their share") : t(splitMethods[transactionDetails.splitType] ?? "Split method unavailable")) ?? t("Split method unavailable")}
                             </p>
-                            {["EQUAL", "EXACT"].includes(transactionDetails.splitType) && (
+                            {["EQUAL", "EXACT", "SELF_PAID"].includes(transactionDetails.splitType) && (
                                 transactionDetails.splits?.length ? (
-                                    <ul className="transaction-split-shares" aria-label="Recorded shares">
+                                    <ul className="transaction-split-shares" aria-label={t("Recorded shares")}>
                                         {transactionDetails.splits.map((split) => (
                                             <li key={split.userId}>
                                                 <span>
@@ -1498,26 +1562,25 @@ function TransactionPage() {
                                                 </span>
                                                 <strong className={split.shareAmount != null ? "expense-color" : undefined}>
                                                     {split.shareAmount == null
-                                                        ? "Amount unavailable"
-                                                        : `${Number(split.shareAmount).toLocaleString(undefined, {
-                                                            maximumFractionDigits: 2,
-                                                        })} ${transactionDetails.currency}`}
+                                                        ? t("Amount unavailable")
+                                                        : formatMoney(split.shareAmount, transactionDetails.currency)}
+                                                    {split.paidAmount != null && (
+                                                        <small>{" "}{t("· Paid")}{" "}{formatMoney(split.paidAmount, transactionDetails.currency)}</small>
+                                                    )}
                                                 </strong>
                                             </li>
                                         ))}
                                     </ul>
-                                ) : <p>Individual shares are unavailable.</p>
+                                ) : <p>{t("Individual shares are unavailable.")}</p>
                             )}
-                            {transactionDetails.splitType === "NONE" && <p>No split was recorded.</p>}
+                            {transactionDetails.splitType === "NONE" && <p>{t("No split was recorded.")}</p>}
                             {transactionDetails.splitType === "TREAT" && (
                                 <p className="transaction-treat-note"><FaGift aria-hidden="true" /> {treatedGroupText(transactionDetails)}</p>
                             )}
                         </section>
                     )}
                     <button type="button" onClick={() => setHistoryTarget({ id: transactionDetails.id })}>
-                        <FaHistory className="transaction-history-inline-icon" aria-hidden="true" />
-                        View history
-                    </button>
+                        <FaHistory className="transaction-history-inline-icon" aria-hidden="true" />{t("View history")}</button>
                 </dialog>, document.body
             )}
 
@@ -1543,17 +1606,16 @@ function TransactionPage() {
                     >
                         <div className="transaction-modal-header">
                             <div>
-                                <p className="transaction-modal-eyebrow">
-                                    Transaction #{editingTransactionId}
+                                <p className="transaction-modal-eyebrow">{t("Transaction #")}{editingTransactionId}
                                 </p>
-                                <h2 id="edit-transaction-title">Edit Transaction</h2>
+                                <h2 id="edit-transaction-title">{t("Edit Transaction")}</h2>
                             </div>
 
                             <button
                                 type="button"
                                 className="transaction-modal-close"
                                 onClick={closeEditModal}
-                                aria-label="Close edit transaction"
+                                aria-label={t("Close edit transaction")}
                             >
                                 ×
                             </button>
@@ -1563,7 +1625,7 @@ function TransactionPage() {
                             <div className="edit-transaction-grid">
                                 <div className="modal-form-row">
                                     <label htmlFor="edit-transaction-date">
-                                        <TransactionFieldCaption icon={<FaCalendarAlt />} tone="field-blue">Date</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={<FaCalendarAlt />} tone="field-blue">{t("Date")}</TransactionFieldCaption>
                                     </label>
                                     <input
                                         id="edit-transaction-date"
@@ -1575,27 +1637,27 @@ function TransactionPage() {
 
                                 <div className="modal-form-row">
                                     <label htmlFor="edit-category">
-                                        <TransactionFieldCaption icon={getCategoryIcon(editCategory)} tone={(editCategory || "OTHER").toLowerCase()}>Category</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={getCategoryIcon(editCategory)} tone={(editCategory || "OTHER").toLowerCase()}>{t("Category")}</TransactionFieldCaption>
                                     </label>
                                     <select
                                         id="edit-category"
                                         value={editCategory}
                                         onChange={(event) => setEditCategory(event.target.value)}
                                     >
-                                        <option value="">Select category</option>
-                                        <option value="TRANSPORTATION">Transportation</option>
-                                        <option value="ACCOMMODATION">Accommodation</option>
-                                        <option value="FOOD">Food</option>
-                                        <option value="ENTERTAINMENT">Entertainment</option>
-                                        <option value="SHOPPING">Shopping</option>
-                                        <option value="INSURANCE">Insurance</option>
-                                        <option value="OTHER">Other</option>
+                                        <option value="">{t("Select category")}</option>
+                                        <option value="TRANSPORTATION">{t("Transportation")}</option>
+                                        <option value="ACCOMMODATION">{t("Accommodation")}</option>
+                                        <option value="FOOD">{t("Food & Drinks")}</option>
+                                        <option value="ENTERTAINMENT">{t("Entertainment")}</option>
+                                        <option value="SHOPPING">{t("Shopping")}</option>
+                                        <option value="INSURANCE">{t("Insurance")}</option>
+                                        <option value="OTHER">{t("Other")}</option>
                                     </select>
                                 </div>
 
                                 <div className="modal-form-row modal-form-row-full">
                                     <label htmlFor="edit-description">
-                                        <TransactionFieldCaption icon={<FaRegStickyNote />} tone="field-slate">Description</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={<FaRegStickyNote />} tone="field-slate">{t("Description")}</TransactionFieldCaption>
                                     </label>
                                     <input
                                         id="edit-description"
@@ -1607,13 +1669,12 @@ function TransactionPage() {
 
                                 <div className="modal-form-row">
                                     <label htmlFor="edit-budget">
-                                        <TransactionFieldCaption icon={<FaWallet />} tone="deposit-color">Budget</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={<FaWallet />} tone="deposit-color">{t("Budget")}</TransactionFieldCaption>
                                     </label>
-                                    <input
+                                    <MoneyInput
                                         id="edit-budget"
-                                        type="number"
+                                        currency={editCurrency}
                                         min="0"
-                                        step="0.01"
                                         value={editDepositAmount}
                                         onChange={(event) => {
                                             setEditDepositAmount(event.target.value);
@@ -1626,13 +1687,12 @@ function TransactionPage() {
 
                                 <div className="modal-form-row">
                                     <label htmlFor="edit-expense">
-                                        <TransactionFieldCaption icon={<FaWallet />} tone="expense-color">Expense</TransactionFieldCaption>
+                                        <TransactionFieldCaption icon={<FaWallet />} tone="expense-color">{t("Expense")}</TransactionFieldCaption>
                                     </label>
-                                    <input
+                                    <MoneyInput
                                         id="edit-expense"
-                                        type="number"
+                                        currency={editCurrency}
                                         min="0"
-                                        step="0.01"
                                         value={editExpenseAmount}
                                         onChange={(event) => {
                                             setEditExpenseAmount(event.target.value);
@@ -1644,7 +1704,7 @@ function TransactionPage() {
                                 </div>
 
                                 <div className="modal-form-row modal-form-row-full">
-                                    <label htmlFor="edit-currency">Currency</label>
+                                    <label htmlFor="edit-currency">{t("Currency")}</label>
                                     <select id="edit-currency" value={editCurrency} disabled>
                                         {Object.entries(countryCurrencies).map(([country, code]) => (
                                             <option key={country} value={code}>{code}</option>
@@ -1656,6 +1716,10 @@ function TransactionPage() {
                                     <div className="edit-split-section modal-form-row-full">
                                         <ExpenseSharingFields
                                             prefix="edit"
+                                            hostId={editTreatHostId}
+                                            onHostChange={setEditTreatHostId}
+                                            individualPayments={editPayments}
+                                            onIndividualPaymentsChange={setEditPayments}
                                             splitType={editingSplitConfiguration.splitType}
                                             payerId={editingSplitConfiguration.paidByUserId}
                                             participants={participants}
@@ -1663,13 +1727,20 @@ function TransactionPage() {
                                             onPayerChange={(value) => setEditingSplitConfiguration((current) => ({
                                                 ...current, paidByUserId: value === "" ? "" : Number(value),
                                             }))}
-                                            onSplitChange={(value) => setEditingSplitConfiguration((current) => ({
-                                                ...current, splitType: value,
-                                            }))}
+                                            onSplitChange={(value) => {
+                                                if (value === "SELF_PAID") setEditPayments(null);
+                                                setEditingSplitConfiguration((current) => ({ ...current, splitType: value }));
+                                            }}
                                         />
-                                        {["EQUAL", "EXACT"].includes(editingSplitConfiguration.splitType) && (
+                                        {["EQUAL", "EXACT", "SELF_PAID"].includes(editingSplitConfiguration.splitType) && (
                                             <div className="edit-split-content">
-                                                <div className="split-explanation">
+                                                {editPayments != null ? (
+                                                    <IndividualPaymentFields payments={editPayments} onChange={setEditPayments}
+                                                        people={participants.filter(({ userId }) => editingSplitConfiguration.splits.some((share) => share.userId === userId))}
+                                                        currency={editCurrency} />
+                                                ) : editingSplitConfiguration.splitType === "SELF_PAID" ? (
+                                                    <p className="split-explanation">{t("Each selected person paid their share. No repayment is due.")}</p>
+                                                ) : <div className="split-explanation">
                                                     <strong>
                                                         {participants.find(
                                                             (participant) =>
@@ -1682,25 +1753,25 @@ function TransactionPage() {
                                                                 (participant) =>
                                                                     participant.userId === Number(editingSplitConfiguration.paidByUserId)
                                                             ).lastName}`.trim()
-                                                            : "The selected payer"}
-                                                        {` paid ${Number(editExpenseAmount || 0).toFixed(2)} ${editCurrency} upfront.`}
+                                                            : t("The selected payer")}
+                                                        { " " + t("paid {amount} upfront.", { amount: formatMoney(editExpenseAmount || 0, editCurrency) })}
                                                     </strong>
                                                     <span>
-                                                        {editingSplitConfiguration.splitType === "EQUAL"
+                                                        {editingSplitConfiguration.splitType !== "EXACT"
                                                             ? editingSplitConfiguration.splits.length > 0
-                                                                ? `${editingSplitConfiguration.splits.length} people selected · approximately ${(Number(editExpenseAmount || 0) / editingSplitConfiguration.splits.length).toFixed(2)} ${editCurrency} per person`
-                                                                : "Select at least one person to calculate each share."
-                                                            : "Enter the part of the total bill each person should be responsible for."}
+                                                                ? t("{count} selected · approximately {amount} per person", { count: editingSplitConfiguration.splits.length, amount: formatMoney(Number(editExpenseAmount || 0) / editingSplitConfiguration.splits.length, editCurrency) })
+                                                                : t("Select at least one person to calculate each share.")
+                                                            : t("Enter the part of the total bill each person should be responsible for.")}
                                                     </span>
-                                                </div>
+                                                </div>}
 
                                                 <div className="edit-participants-header">
                                                     <div>
-                                                        <h3>Who should share this expense?</h3>
+                                                        <h3>{t("Who should share this expense?")}</h3>
                                                         <p>
-                                                            {editingSplitConfiguration.splitType === "EQUAL"
-                                                                ? "The total will be divided equally among the selected people."
-                                                                : "Enter each selected person’s share of the total bill."}
+                                                            {editingSplitConfiguration.splitType !== "EXACT"
+                                                                ? t("The total will be divided equally among the selected people.")
+                                                                : t("Enter each selected person’s share of the total bill.")}
                                                         </p>
                                                     </div>
 
@@ -1708,9 +1779,7 @@ function TransactionPage() {
                                                         type="button"
                                                         className="edit-include-everyone"
                                                         onClick={selectAllEditParticipants}
-                                                    >
-                                                        Include everyone
-                                                    </button>
+                                                    >{t("Include everyone")}</button>
                                                 </div>
 
                                                 <div className="edit-participant-list">
@@ -1744,11 +1813,9 @@ function TransactionPage() {
                                                                     && isSelected && (
                                                                     <div className="edit-exact-amount">
                                                                         <span>{editCurrency}</span>
-                                                                        <input
-                                                                            type="number"
+                                                                        <MoneyInput
+                                                                            currency={editCurrency}
                                                                             min="0.01"
-                                                                            step="0.01"
-                                                                            placeholder="0.00"
                                                                             value={selectedSplit.shareAmount ?? ""}
                                                                             onChange={(event) =>
                                                                                 updateEditExactAmount(
@@ -1756,19 +1823,18 @@ function TransactionPage() {
                                                                                     event.target.value
                                                                                 )
                                                                             }
-                                                                            aria-label={`Amount for ${participant.firstName}`}
+                                                                            aria-label={t("Amount for {name}", { name: participant.firstName })}
                                                                         />
                                                                     </div>
                                                                 )}
 
-                                                                {editingSplitConfiguration.splitType === "EQUAL"
+                                                                {editingSplitConfiguration.splitType !== "EXACT"
                                                                     && isSelected && (
                                                                     <div className="equal-share-amount">
-                                                                        <small>Estimated share</small>
+                                                                        <small>{t("Share")}</small>
                                                                         <strong>
-                                                                            ≈ {editingSplitConfiguration.splits.length > 0
-                                                                                ? (Number(editExpenseAmount || 0) / editingSplitConfiguration.splits.length).toFixed(2)
-                                                                                : "0.00"} {editCurrency}
+                                                                            {formatMoney(equalShare(editExpenseAmount, editCurrency, editingSplitConfiguration.splits.length,
+                                                                                editingSplitConfiguration.splits.findIndex(({ userId }) => userId === participant.userId)), editCurrency)}
                                                                         </strong>
                                                                     </div>
                                                                 )}
@@ -1779,17 +1845,15 @@ function TransactionPage() {
 
                                                 {editingSplitConfiguration.splitType === "EXACT" && (
                                                     <div className="edit-split-total">
-                                                        <span>Assigned</span>
+                                                        <span>{t("Assigned")}</span>
                                                         <strong>
-                                                            {editingSplitConfiguration.splits
-                                                                .reduce(
+                                                            {formatMoney(editingSplitConfiguration.splits.reduce(
                                                                     (total, split) =>
                                                                         total + Number(split.shareAmount || 0),
                                                                     0
-                                                                )
-                                                                .toFixed(2)} {editCurrency}
+                                                                ), editCurrency)}
                                                             {" / "}
-                                                            {Number(editExpenseAmount || 0).toFixed(2)} {editCurrency}
+                                                            {formatMoney(editExpenseAmount || 0, editCurrency)}
                                                         </strong>
                                                     </div>
                                                 )}
@@ -1801,16 +1865,12 @@ function TransactionPage() {
                         </div>
 
                         <div className="transaction-modal-footer">
-                            <button type="button" className="cancel-button" onClick={closeEditModal}>
-                                Cancel
-                            </button>
+                            <button type="button" className="cancel-button" onClick={closeEditModal}>{t("Cancel")}</button>
                             <button
                                 type="button"
                                 className="save-button"
                                 onClick={() => handleSaveTransaction(editingTransactionId)}
-                            >
-                                Save Changes
-                            </button>
+                            >{t("Save Changes")}</button>
                         </div>
                     </section>
                 </div>

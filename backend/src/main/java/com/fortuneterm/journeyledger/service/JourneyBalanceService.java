@@ -120,7 +120,6 @@ public class JourneyBalanceService {
             if (transaction.getType() == TransactionType.EXPENSE
                     && transaction.getSplitType() != null
                     && transaction.getSplitType().hasShares()
-                    && transaction.getPaidBy() != null
                     && !transaction.getSplits().isEmpty()) {
                 hasSplitActivity = true;
             }
@@ -264,10 +263,10 @@ public class JourneyBalanceService {
                 || transaction.getCurrency() != currency
                 || transaction.getSplitType() == null
                 || !transaction.getSplitType().hasShares()
-                || transaction.getPaidBy() == null) {
+                || transaction.getSplits().isEmpty()) {
             return false;
         }
-        if (isSelectedUser(transaction.getPaidBy().getId(), fromUserId, toUserId)) {
+        if (transaction.getPaidBy() != null && isSelectedUser(transaction.getPaidBy().getId(), fromUserId, toUserId)) {
             return true;
         }
         return transaction.getSplits().stream().anyMatch(split ->
@@ -299,8 +298,8 @@ public class JourneyBalanceService {
         return new BalanceTransactionDetailResponse(
                 transaction.getId(), transaction.getCategory(), transaction.getDescription(),
                 transaction.getAmount(), transaction.getCurrency(),
-                transaction.getTransactionDate(), transaction.getPaidBy().getId(),
-                getFullName(transaction.getPaidBy()), transaction.getSplitType(), participants
+                transaction.getTransactionDate(), transaction.getPaidBy() == null ? null : transaction.getPaidBy().getId(),
+                transaction.getPaidBy() == null ? "Multiple payers" : getFullName(transaction.getPaidBy()), transaction.getSplitType(), participants
         );
     }
 
@@ -332,7 +331,7 @@ public class JourneyBalanceService {
 
         User payer = transaction.getPaidBy();
 
-        if (payer == null || transaction.getSplits().isEmpty()) {
+        if (transaction.getSplits().isEmpty()) {
             return;
         }
 
@@ -343,19 +342,18 @@ public class JourneyBalanceService {
                         ignored -> new HashMap<>()
                 );
 
-        usersById.put(payer.getId(), payer);
-        balances.merge(
-                payer.getId(),
-                transaction.getAmount(),
-                BigDecimal::add
-        );
+        if (payer != null) {
+            usersById.put(payer.getId(), payer);
+            balances.merge(payer.getId(), transaction.getAmount(), BigDecimal::add);
+        }
 
         for (TransactionSplit split : transaction.getSplits()) {
             User participant = split.getUser();
             usersById.put(participant.getId(), participant);
             balances.merge(
                     participant.getId(),
-                    split.getShareAmount().negate(),
+                    (split.getPaidAmount() == null ? BigDecimal.ZERO : split.getPaidAmount())
+                            .subtract(split.getShareAmount()),
                     BigDecimal::add
             );
         }

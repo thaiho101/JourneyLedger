@@ -25,6 +25,7 @@ import com.fortuneterm.journeyledger.dto.TransactionSplitRequest;
 import com.fortuneterm.journeyledger.entity.Journey;
 import com.fortuneterm.journeyledger.entity.Transaction;
 import com.fortuneterm.journeyledger.entity.User;
+import com.fortuneterm.journeyledger.enums.Currency;
 import com.fortuneterm.journeyledger.enums.SplitType;
 import com.fortuneterm.journeyledger.enums.TransactionType;
 import com.fortuneterm.journeyledger.exception.InvalidCredentialsException;
@@ -152,6 +153,30 @@ class TransactionSplitServiceTest {
                 new BigDecimal("33.33"),
                 transaction.getSplits().get(2).getShareAmount()
         );
+    }
+
+    @Test
+    void applySplitConfiguration_shouldAssignWholeDongAndRecordIndividualPayments() {
+        Transaction transaction = createExpense(new BigDecimal("100000"));
+        transaction.setCurrency(Currency.VND);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user2));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(user3));
+
+        TransactionSplitRequest first = createRequest(1L, null);
+        first.setPaidAmount(new BigDecimal("66667"));
+        TransactionSplitRequest second = createRequest(2L, null);
+        second.setPaidAmount(new BigDecimal("33333"));
+        TransactionSplitRequest third = createRequest(3L, null);
+        third.setPaidAmount(BigDecimal.ZERO);
+
+        transactionSplitService.applySplitConfiguration(
+                transaction, null, SplitType.EQUAL, List.of(first, second, third), owner);
+
+        assertNull(transaction.getPaidBy());
+        assertEquals(new BigDecimal("33334"), transaction.getSplits().get(0).getShareAmount());
+        assertEquals(new BigDecimal("33333"), transaction.getSplits().get(2).getShareAmount());
+        assertEquals(new BigDecimal("66667"), transaction.getSplits().get(0).getPaidAmount());
     }
 
     @Test
