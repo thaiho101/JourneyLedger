@@ -21,6 +21,11 @@ function displayHistoryValue(field, value, formatDate, currency) {
     if (field === "Date") return formatDate(value);
     if (field === "Category" && value === "FOOD") return t("Food & Drinks");
     if (field === "Amount" && currency) return formatMoney(value, currency);
+    if (field === "Split amounts" && currency) {
+        return value.replace(/(\(#\d+\): )(-?\d+(?:\.\d+)?)(?: \(paid (-?\d+(?:\.\d+)?)\))?(?=, |$)/g,
+            (_, label, share, paid) => label + formatMoney(share, currency)
+                + (paid == null ? "" : ` (${t("Paid")} ${formatMoney(paid, currency)})`));
+    }
     return value;
 }
 

@@ -1,6 +1,6 @@
 import { getLocale, t } from "../i18n/language";
 import MoneyInput from "./MoneyInput";
-import { FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
+import { FiArrowRight, FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
 import BalanceAvatar from "./BalanceAvatar";
 import BalanceReport from "./BalanceReport";
 import PersonBalance from "./PersonBalance";
@@ -398,18 +398,20 @@ function TripBalanceModal({
                                             {offsets && <p className="balance-offset-note">{t("{payer} pays {recipient} on behalf of {member}.", {
                                                 payer: debt.fromUserName, recipient: debt.toUserName, member: debt.pathNames[1],
                                             })}</p>}
-                                            {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
+                                            <div className="settlement-debt-actions">
+                                                {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        className="record-payment-button"
+                                                        onClick={() => beginRecord(debt)}
+                                                    >{t("Record payment")}</button>
+                                                )}
                                                 <button
                                                     type="button"
-                                                    className="record-payment-button"
-                                                    onClick={() => beginRecord(debt)}
-                                                >{t("Record payment")}</button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                className="balance-details-button"
-                                                onClick={() => showBalanceDetails(debt)}
-                                            >{t("View details")}</button>
+                                                    className="balance-details-button"
+                                                    onClick={() => showBalanceDetails(debt)}
+                                                >{t("View details")} <FiArrowRight aria-hidden="true" /></button>
+                                            </div>
                                         </article>
                                     ))}
                                 </div>
