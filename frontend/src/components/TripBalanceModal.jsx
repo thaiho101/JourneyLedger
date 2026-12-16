@@ -302,16 +302,16 @@ function TripBalanceModal({
                 <div className="balance-modal-body settlement-modal-body">
                     {activeTab !== "person" && (
                         <div className="balance-report-filters">
-                            <label>{t("Currency")}{" "}
+                            <label><span>{t("Currency")}</span>
                                 <select value={currencyFilter} onChange={(event) => setCurrencyFilter(event.target.value)}>
                                     <option value="">{t("All currencies")}</option>
                                     {currencyOptions.map((currency) => <option key={currency}>{currency}</option>)}
                                 </select>
                             </label>
                             {activeTab === "history" && <>
-                                <label>{t("From")}{" "}<input type="date" value={historyFrom} max={historyTo || undefined}
+                                <label><span>{t("From")}</span><input type="date" value={historyFrom} max={historyTo || undefined}
                                     onChange={(event) => setHistoryFrom(event.target.value)} /></label>
-                                <label>{t("Through")}{" "}<input type="date" value={historyTo} min={historyFrom || undefined}
+                                <label><span>{t("Through")}</span><input type="date" value={historyTo} min={historyFrom || undefined}
                                     onChange={(event) => setHistoryTo(event.target.value)} /></label>
                             </>}
                         </div>

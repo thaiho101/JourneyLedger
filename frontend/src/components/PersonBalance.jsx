@@ -204,24 +204,26 @@ export default function PersonBalance({ journeyName, participants, transactions,
     return (
         <section className="payment-history-panel person-balance">
             {!detail && <>
-                <label>{t("View balances for")}{" "}
-                    <select value={personId ?? ""} onChange={(event) => {
-                        setSelectedPerson(Number(event.target.value));
-                        setSelectedPair(null);
-                        setCurrencyFilter("");
-                    }}>
-                        {Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}
-                    </select>
-                </label>
-                <label>{t("Currency")}{" "}
-                    <select value={currencyFilter} onChange={(event) => {
-                        setCurrencyFilter(event.target.value);
-                        setSelectedPair(null);
-                    }}>
-                        <option value="">{t("All currencies")}</option>
-                        {currencies.map((currency) => <option key={currency}>{currency}</option>)}
-                    </select>
-                </label>
+                <div className="balance-report-filters">
+                    <label><span>{t("View balances for")}</span>
+                        <select value={personId ?? ""} onChange={(event) => {
+                            setSelectedPerson(Number(event.target.value));
+                            setSelectedPair(null);
+                            setCurrencyFilter("");
+                        }}>
+                            {Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}
+                        </select>
+                    </label>
+                    <label><span>{t("Currency")}</span>
+                        <select value={currencyFilter} onChange={(event) => {
+                            setCurrencyFilter(event.target.value);
+                            setSelectedPair(null);
+                        }}>
+                            <option value="">{t("All currencies")}</option>
+                            {currencies.map((currency) => <option key={currency}>{currency}</option>)}
+                        </select>
+                    </label>
+                </div>
                 <p>{t("Direct balances with {person}, before group simplification.", { person: personName })}</p>
             </>}
             <BalanceReport headerTarget={reportTarget} key={selectedPair ?? "all"} journeyName={journeyName} title={reportTitle}
@@ -272,7 +274,7 @@ export default function PersonBalance({ journeyName, participants, transactions,
                 <div className="payment-history-list">
                     {groups.size === 0 && <p>{t("No advances or repayments recorded.")}</p>}
                     {Array.from(groups, ([key, group]) => (
-                        <article key={key} className="payment-history-card">
+                        <article key={key} className="payment-history-card person-balance-card">
                             <div className="person-balance-summary">
                                 <BalanceAvatar name={otherName(group)} tone={balanceTone(-group.balance)} compact />
                                 <div className="person-balance-summary-body">
@@ -283,10 +285,11 @@ export default function PersonBalance({ journeyName, participants, transactions,
                                         <span className="person-balance-currency">· {group.currency}</span>
                                     </h3>
                                     <BalanceLabel cents={group.balance} currency={group.currency} text={balanceText(group)} />
-                                    <button type="button" className="balance-with-icon" onClick={() => setSelectedPair(key)}>
-                                        <FiArrowRight aria-hidden="true" />{" "}{t("View activity")}</button>
                                 </div>
                             </div>
+                            <button type="button" className="person-balance-activity balance-with-icon" onClick={() => setSelectedPair(key)}>
+                                {t("View activity")} <FiArrowRight aria-hidden="true" />
+                            </button>
                         </article>
                     ))}
                 </div>

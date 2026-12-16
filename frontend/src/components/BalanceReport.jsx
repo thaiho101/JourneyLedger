@@ -1,8 +1,18 @@
 import { getLocale, t } from "../i18n/language";
 import { createPortal } from "react-dom";
-import { FiDownload } from "react-icons/fi";
+import { FiArrowDown, FiX } from "react-icons/fi";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useEffect, useRef, useState } from "react";
+
+function PdfIcon({ download = false }) {
+    return (
+        <span className="balance-pdf-icon" aria-hidden="true">
+            <span className="balance-pdf-paper" />
+            <span className="balance-pdf-badge">PDF</span>
+            {download && <FiArrowDown className="balance-pdf-arrow" />}
+        </span>
+    );
+}
 
 function ReportPages({ document }) {
     const canvas = useRef(null);
@@ -137,8 +147,8 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
 
     return headerTarget && createPortal(
         <div className="balance-report">
-            <button type="button" onClick={showPreview} disabled={pending || rows.length === 0}>
-                <FiDownload aria-hidden="true" />
+            <button type="button" className="balance-pdf-action" onClick={showPreview} disabled={pending || rows.length === 0}>
+                <PdfIcon />
                 {pending ? t("Preparing PDF…") : t("Export PDF")}
             </button>
             {error && <p role="alert">{error}</p>}
@@ -146,12 +156,19 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
                 aria-label={`${title} · ${t("PDF preview")}`}>
                 <header>
                     <h3>{t("PDF preview")}</h3>
-                    <button type="button" onClick={() => dialog.current.close()}>{t("Close")}</button>
+                    <div className="balance-header-actions">
+                        {preview && (
+                            <a className="balance-pdf-action" href={preview.url} download="JourneyLedger-report.pdf">
+                                <PdfIcon download /> {t("Download PDF")}
+                            </a>
+                        )}
+                        <button type="button" className="transaction-modal-close" aria-label={t("Close")}
+                            onClick={() => dialog.current.close()}>
+                            <FiX aria-hidden="true" />
+                        </button>
+                    </div>
                 </header>
-                {preview && <>
-                    <ReportPages document={preview.pages} />
-                    <a href={preview.url} download="JourneyLedger-report.pdf">{t("Download PDF")}</a>
-                </>}
+                {preview && <ReportPages document={preview.pages} />}
             </dialog>
         </div>,
         headerTarget
