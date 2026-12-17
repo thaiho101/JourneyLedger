@@ -15,11 +15,13 @@ import "../styles/Common.css";
 import AppLayout from "../components/AppLayout";
 import JourneyRoute from "../components/JourneyRoute";
 import TransactionHistoryDialog from "../components/TransactionHistoryDialog";
+import JourneyAnalysis from "../components/JourneyAnalysis";
 import TripBalanceModal from "../components/TripBalanceModal";
 
 import {
     FaHistory,
     FaBalanceScale,
+    FaChartPie,
     FaCar,
     FaHotel,
     FaUtensils,
@@ -197,6 +199,7 @@ function TransactionPage() {
     const [actionMenu, setActionMenu] = useState(null);
     const [transactionDetails, setTransactionDetails] = useState(null);
     const [transactionLoadError, setTransactionLoadError] = useState("");
+    const [analysisJourneyId, setAnalysisJourneyId] = useState(null);
     const [historyTarget, setHistoryTarget] = useState(null);
     const [dismissedHistoryKey, setDismissedHistoryKey] = useState(null);
     const actionMenuRef = useRef(null);
@@ -1020,17 +1023,23 @@ function TransactionPage() {
             </span>
         }
         headerActions={
-            <button
-                type="button"
-                className="balance-trigger-button"
-                onClick={openBalanceModal}
-            >
-                <FaBalanceScale aria-hidden="true" />
-                <span>{t("Trip Balance")}</span>
-                {tripActionCount > 0 && (
-                    <span className="balance-trigger-badge">{tripActionCount}</span>
-                )}
-            </button>
+            <div className="journey-header-tools">
+                <button type="button" className="balance-trigger-button" onClick={() => setAnalysisJourneyId(journeyId)}>
+                    <FaChartPie aria-hidden="true" />
+                    <span>{t("Analysis")}</span>
+                </button>
+                <button
+                    type="button"
+                    className="balance-trigger-button"
+                    onClick={openBalanceModal}
+                >
+                    <FaBalanceScale aria-hidden="true" />
+                    <span>{t("Trip Balance")}</span>
+                    {tripActionCount > 0 && (
+                        <span className="balance-trigger-badge">{tripActionCount}</span>
+                    )}
+                </button>
+            </div>
         }
         >
         <div className="page-container">
@@ -1100,6 +1109,13 @@ function TransactionPage() {
                         <FiPlus aria-hidden="true" />{t("Add Transaction")}</button>
                 </div>
             </div>
+
+            {analysisJourneyId === journeyId && <JourneyAnalysis
+                journeyId={journeyId} journeyName={journeyName} transactions={transactions}
+                participants={participants} currentUserId={transactionAccess?.journeyId === journeyId ? transactionAccess.userId : null}
+                defaultCurrency={currency} journeyBalance={journeyBalance} balanceLoading={balanceLoading}
+                balanceError={balanceError} onClose={() => setAnalysisJourneyId(null)}
+            />}
 
             {isBalanceModalOpen && <TripBalanceModal
                 key={`${balanceInitialTab}-${focusPaymentId ?? ""}`}
