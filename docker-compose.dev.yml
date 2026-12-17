@@ -7,6 +7,10 @@ services:
       - "8080:8080"
     env_file:
       - .env.development
+    environment:
+      JOURNEYLEDGER_AVATAR_DIRECTORY: /var/lib/journeyledger/avatars
+    volumes:
+      - journeyledger-avatars:/var/lib/journeyledger/avatars
 
   frontend:
     build:
@@ -14,3 +18,6 @@ services:
     container_name: journeyledger-frontend
     ports:
       - "5173:80"
+
+volumes:
+  journeyledger-avatars:

@@ -27,6 +27,9 @@ services:
      - .env.production
    environment:
      DB_URL: jdbc:mariadb://db:3306/journeyledger
+     JOURNEYLEDGER_AVATAR_DIRECTORY: /var/lib/journeyledger/avatars
+   volumes:
+     - journeyledger-avatars:/var/lib/journeyledger/avatars
   #  environment:
   #    DB_URL: jdbc:mariadb://db:3306/journeyledger
   #    DB_USERNAME: journeyledger_user
@@ -46,3 +49,4 @@ services:
 
 volumes:
   journeyledger-db-data:
+  journeyledger-avatars:

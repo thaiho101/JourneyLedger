@@ -1,6 +1,6 @@
 import { getLocale, t } from "../i18n/language";
 import MoneyInput from "./MoneyInput";
-import { FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
+import { FiArrowRight, FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
 import BalanceAvatar from "./BalanceAvatar";
 import BalanceReport from "./BalanceReport";
 import PersonBalance from "./PersonBalance";
@@ -384,7 +384,7 @@ function TripBalanceModal({
                                             key={`${debt.debtPath.join("-")}-${debt.currency}`}
                                         >
                                             <div className="debt-person">
-                                                <BalanceAvatar name={debt.fromUserName} tone="out" />
+                                                <BalanceAvatar journeyId={journeyId} userId={debt.fromUserId} name={debt.fromUserName} tone="out" />
                                                 <div><strong className="balance-tone-out">{debt.fromUserName}</strong><small className="expense-color">{offsets ? t("Suggested transfer") : t("Still owes")}</small></div>
                                             </div>
                                             <div className="debt-payment">
@@ -392,24 +392,26 @@ function TripBalanceModal({
                                                 <span aria-hidden="true">→</span>
                                             </div>
                                             <div className="debt-person debt-recipient">
-                                                <BalanceAvatar name={debt.toUserName} tone="in" />
+                                                <BalanceAvatar journeyId={journeyId} userId={debt.toUserId} name={debt.toUserName} tone="in" />
                                                 <div><strong className="balance-tone-in">{debt.toUserName}</strong><small className="deposit-color">{t("Will receive")}</small></div>
                                             </div>
                                             {offsets && <p className="balance-offset-note">{t("{payer} pays {recipient} on behalf of {member}.", {
                                                 payer: debt.fromUserName, recipient: debt.toUserName, member: debt.pathNames[1],
                                             })}</p>}
-                                            {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
+                                            <div className="settlement-debt-actions">
+                                                {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        className="record-payment-button"
+                                                        onClick={() => beginRecord(debt)}
+                                                    >{t("Record payment")}</button>
+                                                )}
                                                 <button
                                                     type="button"
-                                                    className="record-payment-button"
-                                                    onClick={() => beginRecord(debt)}
-                                                >{t("Record payment")}</button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                className="balance-details-button"
-                                                onClick={() => showBalanceDetails(debt)}
-                                            >{t("View details")}</button>
+                                                    className="balance-details-button"
+                                                    onClick={() => showBalanceDetails(debt)}
+                                                >{t("View details")} <FiArrowRight aria-hidden="true" /></button>
+                                            </div>
                                         </article>
                                     ))}
                                 </div>
@@ -418,7 +420,7 @@ function TripBalanceModal({
                     ) : activeTab === "person" ? (
                         historyLoading ? <div className="balance-message">{t("Loading activity…")}</div>
                             : historyError ? <div className="balance-message balance-error">{historyError}</div>
-                                : <PersonBalance journeyName={journeyName} participants={participants} transactions={transactions}
+                                : <PersonBalance journeyId={journeyId} journeyName={journeyName} participants={participants} transactions={transactions}
                                     settlements={settlements} currentUserId={currentUserId} onTransaction={onTransaction} reportTarget={reportTarget} />
                     ) : (
                         <div className="payment-history-panel">

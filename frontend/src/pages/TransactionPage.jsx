@@ -112,7 +112,7 @@ function ExpenseSharingFields({
 
     return (
         <>
-            <div className="transaction-type-selector expense-sharing-selector" role="group" aria-label={t("Expense sharing")}>
+            {participants.length > 1 && <div className="transaction-type-selector expense-sharing-selector" role="group" aria-label={t("Expense sharing")}>
                 {sharingModes.map(([value, label, Icon]) => (
                     <button key={value} type="button" aria-pressed={mode === value}
                         className={mode === value ? "active" : undefined}
@@ -122,43 +122,41 @@ function ExpenseSharingFields({
                         <span>{t(label)}</span>
                     </button>
                 ))}
-            </div>
-            {mode !== "NONE" && (
-                <div className="edit-split-settings">
-                    <label htmlFor={`${prefix}-sharing-payer`}>
-                        <TransactionFieldCaption icon={<FaRegUser />} tone="field-blue">{t("Paid by")}</TransactionFieldCaption>
-                        <select id={`${prefix}-sharing-payer`} value={payerSelection}
-                            onChange={(event) => changePayer(event.target.value)}>
-                            <option value="">{t("Select payer")}</option>
-                            {mode === "SPLIT" && <>
-                                <option value="multiple">{t("Multiple people paid")}</option>
-                                <option value="self">{t("Everyone paid their share")}</option>
-                            </>}
+            </div>}
+            <div className="edit-split-settings">
+                <label htmlFor={`${prefix}-sharing-payer`}>
+                    <TransactionFieldCaption icon={<FaRegUser />} tone="field-blue">{t("Paid by")}</TransactionFieldCaption>
+                    <select id={`${prefix}-sharing-payer`} value={payerSelection}
+                        onChange={(event) => changePayer(event.target.value)}>
+                        <option value="">{t("Select payer")}</option>
+                        {mode === "SPLIT" && <>
+                            <option value="multiple">{t("Multiple people paid")}</option>
+                            <option value="self">{t("Everyone paid their share")}</option>
+                        </>}
+                        {participants.map(({ userId, firstName, lastName }) => (
+                            <option key={userId} value={userId}>{firstName} {lastName}</option>
+                        ))}
+                    </select>
+                </label>
+                {mode === "TREAT" && (
+                    <label htmlFor={`${prefix}-treat-host`}>{t("Who covers the cost?")}<select id={`${prefix}-treat-host`} value={hostId}
+                            onChange={(event) => onHostChange(event.target.value)}>
+                            <option value="">{t("Same as payer")}</option>
                             {participants.map(({ userId, firstName, lastName }) => (
                                 <option key={userId} value={userId}>{firstName} {lastName}</option>
                             ))}
                         </select>
                     </label>
-                    {mode === "TREAT" && (
-                        <label htmlFor={`${prefix}-treat-host`}>{t("Who covers the cost?")}<select id={`${prefix}-treat-host`} value={hostId}
-                                onChange={(event) => onHostChange(event.target.value)}>
-                                <option value="">{t("Same as payer")}</option>
-                                {participants.map(({ userId, firstName, lastName }) => (
-                                    <option key={userId} value={userId}>{firstName} {lastName}</option>
-                                ))}
-                            </select>
-                        </label>
-                    )}
-                    {mode === "SPLIT" && (
-                        <label htmlFor={`${prefix}-sharing-method`}>{t("Split method")}<select id={`${prefix}-sharing-method`} value={splitType === "SELF_PAID" ? "EQUAL" : splitType} disabled={splitType === "SELF_PAID"}
-                                onChange={(event) => onSplitChange(event.target.value)}>
-                                <option value="EQUAL">{t(splitMethods.EQUAL)}</option>
-                                <option value="EXACT">{t(splitMethods.EXACT)}</option>
-                            </select>
-                        </label>
-                    )}
-                </div>
-            )}
+                )}
+                {mode === "SPLIT" && (
+                    <label htmlFor={`${prefix}-sharing-method`}>{t("Split method")}<select id={`${prefix}-sharing-method`} value={splitType === "SELF_PAID" ? "EQUAL" : splitType} disabled={splitType === "SELF_PAID"}
+                            onChange={(event) => onSplitChange(event.target.value)}>
+                            <option value="EQUAL">{t(splitMethods.EQUAL)}</option>
+                            <option value="EXACT">{t(splitMethods.EXACT)}</option>
+                        </select>
+                    </label>
+                )}
+            </div>
         </>
     );
 }
@@ -323,7 +321,7 @@ function TransactionPage() {
                 const member = participantData.find((participant) =>
                     (currentUser?.id != null && String(participant.userId) === String(currentUser.id))
                     || (currentUser?.email && participant.email === currentUser.email));
-                setTransactionAccess({ journeyId, permission: member?.permission ?? member?.role });
+                setTransactionAccess({ journeyId, permission: member?.permission ?? member?.role, userId: member?.userId });
 
                 await refreshJourneyBalance();
 
@@ -509,7 +507,6 @@ function TransactionPage() {
         if (mode !== "SPLIT") setNewPayments(null);
         setShouldSplit(mode !== "NONE");
         if (mode === "NONE") {
-            setPaidByUserId("");
             clearSplitConfiguration();
         } else if (mode === "TREAT") {
             setSplitType("TREAT");
@@ -526,7 +523,7 @@ function TransactionPage() {
         setTransactionDate("");
         setCategory("");
         setShouldSplit(false);
-        setPaidByUserId("");
+        setPaidByUserId(transactionAccess?.userId ?? "");
         clearSplitConfiguration();
     }
 
@@ -608,7 +605,7 @@ function TransactionPage() {
             transactionDate,
             category,
             paidByUserId:
-                type === "EXPENSE" && shouldSplit && splitType !== "SELF_PAID" && newPayments == null
+                type === "EXPENSE" && splitType !== "SELF_PAID" && newPayments == null && paidByUserId !== ""
                     ? Number(paidByUserId)
                     : null,
             splitType:
@@ -694,7 +691,7 @@ function TransactionPage() {
         setEditingSplitConfiguration((current) => {
             if (mode === "NONE") {
                 return {
-                    paidByUserId: "",
+                    paidByUserId: current.paidByUserId,
                     splitType: "NONE",
                     splits: [],
                 };
@@ -850,7 +847,8 @@ function TransactionPage() {
             transactionDate: editTransactionDate,
             category: editCategory,
             paidByUserId:
-                hasSplit && editingSplitConfiguration.splitType !== "SELF_PAID" && editPayments == null
+                type === "EXPENSE" && editingSplitConfiguration.splitType !== "SELF_PAID" && editPayments == null
+                    && editingSplitConfiguration.paidByUserId !== ""
                     ? Number(editingSplitConfiguration.paidByUserId)
                     : null,
 
@@ -1174,7 +1172,7 @@ function TransactionPage() {
                                             onClick={() => {
                                                 setNewTransactionType("DEPOSIT");
                                                 setShouldSplit(false);
-                                                setPaidByUserId("");
+                                                setPaidByUserId(transactionAccess?.userId ?? "");
                                                 clearSplitConfiguration();
                                             }}
                                         >{t("Budget")}</button>
@@ -1252,7 +1250,7 @@ function TransactionPage() {
                                     />
                                 </div>
 
-                                {newTransactionType === "EXPENSE" && participants.length > 1 && (
+                                {newTransactionType === "EXPENSE" && participants.length > 0 && (
                                     <div className="edit-split-section modal-form-row-full">
                                         <ExpenseSharingFields
                                             prefix="new"
@@ -1534,7 +1532,7 @@ function TransactionPage() {
                             <span>{transactionDetails.description || `Transaction #${transactionDetails.id}`}</span>
                         </p>
                         <strong className={getAmountClass(transactionDetails.amount, transactionDetails.type)}>
-                            {transactionDetails.amount} {transactionDetails.currency}
+                            {formatMoney(transactionDetails.amount, transactionDetails.currency)}
                         </strong>
                     </div>
                     <dl>

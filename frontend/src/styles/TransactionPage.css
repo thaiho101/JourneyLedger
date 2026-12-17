@@ -2596,3 +2596,43 @@ tbody tr:nth-child(even) {
     margin: 0.35rem 0 0;
     padding-inline-start: 1.25rem;
 }
+
+.debt-row.settlement-debt-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.settlement-debt-row .debt-payment {
+    justify-content: center;
+}
+
+.settlement-debt-row .debt-recipient {
+    grid-column: 3;
+    justify-content: flex-start;
+}
+
+.settlement-debt-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.settlement-debt-actions .balance-details-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: auto;
+    margin-inline-start: auto;
+}
+
+@media (max-width: 768px) {
+    .debt-row.settlement-debt-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .settlement-debt-row .debt-recipient {
+        grid-column: 1;
+    }
+}

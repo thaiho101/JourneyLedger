@@ -2,6 +2,7 @@ import { t } from "../i18n/language";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
+import JourneyAvatar from "../components/JourneyAvatar";
 import AppLayout from "../components/AppLayout";
 
 import {
@@ -278,11 +279,8 @@ function ShareJourneyPage() {
                                     key={share.userId}
                                 >
                                     <div className="shared-user-details">
-                                        <div className="shared-user-avatar">
-                                            {share.email
-                                                .charAt(0)
-                                                .toUpperCase()}
-                                        </div>
+                                        <JourneyAvatar journeyId={journeyId} userId={share.userId}
+                                            name={share.email} className="shared-user-avatar" />
 
                                         <div>
                                             <div className="shared-user-email">

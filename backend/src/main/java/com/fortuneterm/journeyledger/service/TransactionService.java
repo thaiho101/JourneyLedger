@@ -132,6 +132,7 @@ public class TransactionService {
         if (transaction.getCurrency() != req.getCurrency() || transaction.getAmount().compareTo(req.getAmount()) != 0) {
             validateCurrencyAmount(req.getAmount(), req.getCurrency());
         }
+        User fallbackPayer = transaction.getPaidBy() != null ? transaction.getPaidBy() : user;
         transaction.setAmount(req.getAmount());
         transaction.setDescription(req.getDescription());
         transaction.setCurrency(req.getCurrency());
@@ -141,7 +142,7 @@ public class TransactionService {
 
         if (!preserveLegacyShares) {
             transactionSplitService.applySplitConfiguration(transaction, req.getPaidByUserId(),
-                    req.getSplitType(), req.getSplits(), user);
+                    req.getSplitType(), req.getSplits(), fallbackPayer);
         }
 
         Transaction savedTransaction = transactionRepository.save(transaction);

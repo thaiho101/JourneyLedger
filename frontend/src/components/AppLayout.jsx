@@ -1,7 +1,10 @@
 import { t } from "../i18n/language";
+import { useEffect, useState } from "react";
+import { getAvatar } from "../services/userService";
+import { AvatarContext } from "./avatarContext";
+import AccountAvatar from "./AccountAvatar";
 import { useNavigate, useLocation } from "react-router-dom";
 import "../styles/Layout.css";
-import { FaRegUserCircle } from "react-icons/fa";
 import { MdOutlineTravelExplore, MdOutlineSettings, MdLogout } from "react-icons/md";
 import { IoIosLogOut } from "react-icons/io";
 import { FaArrowLeft } from "react-icons/fa6";
@@ -18,6 +21,25 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
 
     const firstName = localStorage.getItem("firstName");
     const lastName = localStorage.getItem("lastName");
+
+    const accountName = [firstName, lastName].filter(Boolean).join(" ");
+    const [source, setSource] = useState(null);
+    const [avatarRevision, setAvatarRevision] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        getAvatar(controller.signal).then((image) => {
+            if (controller.signal.aborted) return;
+            setSource(image ? URL.createObjectURL(image) : null);
+        }).catch(() => {
+            if (!controller.signal.aborted) setSource(null);
+        });
+        return () => controller.abort();
+    }, [avatarRevision]);
+
+    useEffect(() => () => {
+        if (source) URL.revokeObjectURL(source);
+    }, [source]);
 
     function handleLogout() {
         const confirmed = confirm(t("Are you sure you want to log out?!"));
@@ -37,10 +59,10 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
                     <p>Journey Ledger</p>
                 </div>
 
-                <div className="sidebar-user-wrapper">
-                    <FaRegUserCircle className="sidebar-user-icon" />
-                    <p className="sidebar-user">{firstName} {lastName}</p>
-                </div>
+                <button type="button" className="sidebar-user-wrapper" onClick={() => navigate("/account")}>
+                    <AccountAvatar name={accountName} source={source} />
+                    <span className="sidebar-user">{accountName}</span>
+                </button>
 
                 <nav className="sidebar-nav">
                     <button
@@ -91,7 +113,9 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
                     </div>
                 </header>
 
-                <div className="content-area">{children}</div>
+                <AvatarContext.Provider value={{ source, reload: () => setAvatarRevision((value) => value + 1) }}>
+                    <div className="content-area">{children}</div>
+                </AvatarContext.Provider>
             </main>
 
             <div className="mobile-nav">
@@ -105,7 +129,7 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
                     onClick={() => navigate("/account")}
                     className={isPersonalAccountActive ? "active-nav" : ""}
                 >
-                    <FaRegUserCircle style={{ fontSize: "24px" }} />{t("User")}</button>
+                    <AccountAvatar name={accountName} source={source} className="account-avatar mobile-account-avatar" />{t("User")}</button>
 
                 <button
                     onClick={() => navigate("/settings")}
