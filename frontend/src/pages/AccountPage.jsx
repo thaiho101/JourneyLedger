@@ -1,5 +1,6 @@
 import { t } from "../i18n/language";
 import { useEffect, useState } from "react";
+import AvatarEditor from "../components/AvatarEditor";
 import AppLayout from "../components/AppLayout";
 import { useNavigate } from "react-router-dom";
 import { getCurrentUser } from "../services/userService";
@@ -22,7 +23,7 @@ function AccountPage() {
                 }
 
                 setUser(userData);
-            } catch (error) {
+            } catch {
                 localStorage.removeItem("authToken");
                 navigate("/login");
             }
@@ -48,6 +49,7 @@ function AccountPage() {
             <div className="page-container">
                 <div className="form-card">
                     <div className="account-card">
+                        <AvatarEditor name={[user.firstName, user.lastName].filter(Boolean).join(" ")} />
                         <div className="account-row">
                             <span className="account-label">{t("First Name")}</span>
                             <span className="account-value">{user.firstName}</span>

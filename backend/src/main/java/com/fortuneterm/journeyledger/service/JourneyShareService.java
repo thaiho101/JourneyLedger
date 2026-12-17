@@ -256,6 +256,16 @@ public class JourneyShareService {
         }
     }
 
+    public boolean canViewParticipantAvatar(Long journeyId, Long participantId, Authentication authentication) {
+        User viewer = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        Journey journey = journeyRepository.findById(journeyId)
+                .orElseThrow(() -> new JourneyIdNotFoundException("Journey not found"));
+        validateReadAccess(journey, viewer);
+        return journey.getUser().getId().equals(participantId)
+                || journeyShareRepository.existsByJourneyAndUserId(journey, participantId);
+    }
+
     public List<JourneyParticipantResponse> getJourneyParticipants(
             Long journeyId,
             Authentication authentication

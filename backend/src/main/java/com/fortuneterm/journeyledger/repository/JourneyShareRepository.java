@@ -24,6 +24,8 @@ public interface JourneyShareRepository extends JpaRepository<JourneyShare, Long
 
     boolean existsByJourneyAndUser(Journey journey, User user);
 
+    boolean existsByJourneyAndUserId(Journey journey, Long userId);
+
     boolean existsByJourneyAndUserAndPermission(Journey journey, User user, JourneyPermission permission);
 
     void deleteByJourneyAndUser(Journey journey, User user);

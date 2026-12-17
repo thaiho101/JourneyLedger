@@ -1,10 +1,7 @@
-export default function BalanceAvatar({ name, tone, compact = false }) {
-    const toneClass = tone === "out" ? "debtor-avatar" : tone === "in" ? "recipient-avatar" : "neutral-balance-avatar";
-    const [initial] = name?.trim() || "?";
+import JourneyAvatar from "./JourneyAvatar";
 
-    return (
-        <span className={`debt-avatar ${toneClass}${compact ? " debt-avatar-compact" : ""}`} aria-hidden="true">
-            {initial.toUpperCase()}
-        </span>
-    );
+export default function BalanceAvatar({ journeyId, userId, name, tone, compact = false }) {
+    const toneClass = tone === "out" ? "debtor-avatar" : tone === "in" ? "recipient-avatar" : "neutral-balance-avatar";
+    return <JourneyAvatar journeyId={journeyId} userId={userId} name={name}
+        className={`debt-avatar ${toneClass}${compact ? " debt-avatar-compact" : ""}`} />;
 }

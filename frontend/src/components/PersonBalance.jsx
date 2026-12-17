@@ -165,10 +165,10 @@ function BalanceTimeline({ entries, currency, text, personName }) {
     );
 }
 
-function BalancePersonName({ name, tone }) {
+function BalancePersonName({ journeyId, userId, name, tone }) {
     return (
         <span className={`balance-with-icon balance-tone-${tone}`}>
-            <BalanceAvatar name={name} tone={tone} compact /> {name}
+            <BalanceAvatar journeyId={journeyId} userId={userId} name={name} tone={tone} compact /> {name}
         </span>
     );
 }
@@ -180,7 +180,7 @@ function reportBalance(cents, currency, text) {
     };
 }
 
-export default function PersonBalance({ journeyName, participants, transactions, settlements, currentUserId, onTransaction, reportTarget }) {
+export default function PersonBalance({ journeyId, journeyName, participants, transactions, settlements, currentUserId, onTransaction, reportTarget }) {
     const [selectedPerson, setSelectedPerson] = useState(null);
     const [selectedPair, setSelectedPair] = useState(null);
     const [currencyFilter, setCurrencyFilter] = useState("");
@@ -271,9 +271,9 @@ export default function PersonBalance({ journeyName, participants, transactions,
                         <FiArrowLeft aria-hidden="true" /> {t("Back to member list")}
                     </button>
                     <h3 className="balance-person-pair">
-                        <BalancePersonName name={personName} tone={balanceTone(detail.balance)} />
+                        <BalancePersonName journeyId={journeyId} userId={personId} name={personName} tone={balanceTone(detail.balance)} />
                         <span aria-hidden="true">·</span>
-                        <BalancePersonName name={otherName(detail)} tone={balanceTone(-detail.balance)} />
+                        <BalancePersonName journeyId={journeyId} userId={detail.otherId} name={otherName(detail)} tone={balanceTone(-detail.balance)} />
                     </h3>
                     <BalanceLabel cents={detail.balance} currency={detail.currency} text={balanceText(detail)} />
                     <BalanceTimeline entries={detail.entries} currency={detail.currency} text={balanceText(detail)} personName={personName} />
@@ -302,7 +302,7 @@ export default function PersonBalance({ journeyName, participants, transactions,
                     {Array.from(groups, ([key, group]) => (
                         <article key={key} className="payment-history-card person-balance-card">
                             <div className="person-balance-summary">
-                                <BalanceAvatar name={otherName(group)} tone={balanceTone(-group.balance)} compact />
+                                <BalanceAvatar journeyId={journeyId} userId={group.otherId} name={otherName(group)} tone={balanceTone(-group.balance)} compact />
                                 <div className="person-balance-summary-body">
                                     <h3 className="person-balance-summary-title">
                                         <span className={`balance-tone-${balanceTone(-group.balance)}`}>
