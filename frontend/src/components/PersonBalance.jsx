@@ -184,6 +184,8 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
     const [selectedPerson, setSelectedPerson] = useState(null);
     const [selectedPair, setSelectedPair] = useState(null);
     const [currencyFilter, setCurrencyFilter] = useState("");
+    const personFilterLabel = t("View balances for");
+    const labelBreak = personFilterLabel.lastIndexOf(" ");
     const personId = selectedPerson ?? currentUserId ?? participants[0]?.userId;
     const activity = getActivity(transactions, settlements, personId);
     const names = new Map(participants.map(({ userId, firstName, lastName, email }) => [
@@ -231,7 +233,13 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
         <section className="payment-history-panel person-balance">
             {!detail && <>
                 <div className="balance-report-filters">
-                    <label><span>{t("View balances for")}</span>
+                    <label className="balance-person-filter">
+                        <span className="balance-person-filter-label">
+                            {labelBreak < 0 ? personFilterLabel : <>
+                                {personFilterLabel.slice(0, labelBreak)}{" "}
+                                <span>{personFilterLabel.slice(labelBreak + 1)}</span>
+                            </>}
+                        </span>
                         <select value={personId ?? ""} onChange={(event) => {
                             setSelectedPerson(Number(event.target.value));
                             setSelectedPair(null);

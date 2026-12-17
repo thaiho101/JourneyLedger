@@ -2711,3 +2711,61 @@ tbody tr:nth-child(even) {
         grid-column: 1;
     }
 }
+
+@media (max-width: 768px) {
+    :is(.balance-report-filters:has(> .balance-payment-modes), .person-balance > .balance-report-filters) {
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+    }
+
+    :is(.balance-report-filters:has(> .balance-payment-modes), .person-balance > .balance-report-filters)
+        > .balance-currency-filter {
+        flex: 0 1 auto;
+        max-width: 48%;
+    }
+
+    .balance-report-filters > .balance-payment-modes {
+        flex: 1 1 0;
+        flex-wrap: nowrap;
+        min-width: 0;
+        gap: 0.375rem;
+        margin-inline-end: 0;
+    }
+
+    .balance-payment-modes > button {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 44px;
+        padding-inline: 0.4rem;
+        white-space: normal;
+        line-height: 1.15;
+    }
+
+    .person-balance > .balance-report-filters > .balance-person-filter {
+        flex: 1 1 0;
+    }
+
+    .balance-person-filter > .balance-person-filter-label {
+        line-height: 1.15;
+    }
+
+    .balance-person-filter-label > span {
+        display: block;
+    }
+
+    .person-balance > .balance-report-filters > .balance-person-filter > select {
+        flex: 1 1 auto;
+    }
+}
+
+@media (max-width: 480px) {
+    :is(.balance-report-filters:has(> .balance-payment-modes), .person-balance > .balance-report-filters)
+        > .balance-currency-filter > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}
