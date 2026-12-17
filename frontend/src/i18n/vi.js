@@ -1,4 +1,7 @@
 export default {
+    "Search by journey name": "Tìm theo tên chuyến đi",
+    "{owner} shared this with you": "{owner} đã chia sẻ với bạn",
+    "Newly shared": "Mới",
     "Profile photo": "Ảnh đại diện",
     "Change profile photo": "Đổi ảnh đại diện",
     "Profile photo preview": "Xem trước ảnh đại diện",

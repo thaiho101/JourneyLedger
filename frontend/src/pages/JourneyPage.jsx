@@ -24,6 +24,7 @@ import {
     FaMoneyBillWave,
     FaPlus,
     FaReceipt,
+    FaSearch,
     FaTrash,
     FaUsers,
 } from "react-icons/fa";
@@ -50,15 +51,26 @@ function checkJourneyStatus(fromDateStr, toDateStr) {
     const lastDate = parseLocalDate(toDateStr);
     lastDate.setHours(0, 0, 0, 0);
 
-    if (lastDate < startDate) return t("Invalid");
+    if (lastDate < startDate) return "Invalid";
     if (startDate > today) return "Upcoming";
     if (today <= lastDate) return "Ongoing";
     return "Past";
 }
 
+function searchKey(value) {
+    return value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+}
+
+function openedShareKey(journey) {
+    return `journeyledger.opened-share.${journey.shareId}`;
+}
+
 function sortJourneys(journeyData) {
     const priority = { Ongoing: 1, Upcoming: 2, Past: 3, Invalid: 4 };
     return [...journeyData].sort((a, b) => {
+        if (a.isNewShare !== b.isNewShare) return Number(b.isNewShare) - Number(a.isNewShare);
+        if (a.isNewShare && b.isNewShare) return Date.parse(b.sharedAt) - Date.parse(a.sharedAt);
+
         const statusA = checkJourneyStatus(a.fromDate, a.toDate);
         const statusB = checkJourneyStatus(b.fromDate, b.toDate);
 
@@ -86,6 +98,7 @@ function JourneyPage() {
     const [balanceSummaries, setBalanceSummaries] = useState([]);
     const [openMenuId, setOpenMenuId] = useState(null);
     const [activeFilter, setActiveFilter] = useState("All");
+    const [search, setSearch] = useState("");
     const navigate = useNavigate();
 
     const summariesByJourneyId = useMemo(
@@ -93,30 +106,25 @@ function JourneyPage() {
         [balanceSummaries]
     );
 
-    const allJourneys = useMemo(
-        () => [...journeys, ...sharedJourneys],
-        [journeys, sharedJourneys]
-    );
+    const matchingJourneys = useMemo(() => {
+        const query = searchKey(search);
+        return sortJourneys([
+            ...journeys.map((journey) => ({ ...journey, isNewShare: false })),
+            ...sharedJourneys.map((journey) => ({
+                ...journey,
+                receivedShare: true,
+                isNewShare: Boolean(journey.sharedAt && journey.shareId
+                    && !localStorage.getItem(openedShareKey(journey))),
+            })),
+        ].filter((journey) => searchKey(journey.journeyName ?? "").includes(query)));
+    }, [journeys, sharedJourneys, search]);
 
-    const filterCounts = useMemo(() => ({
-        All: allJourneys.length,
-        Ongoing: allJourneys.filter(
-            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === "Ongoing"
-        ).length,
-        Upcoming: allJourneys.filter(
-            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === "Upcoming"
-        ).length,
-        Past: allJourneys.filter(
-            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === "Past"
-        ).length,
-    }), [allJourneys]);
-
-    function filterJourneys(journeyData) {
-        if (activeFilter === "All") return journeyData;
-        return journeyData.filter(
-            (journey) => checkJourneyStatus(journey.fromDate, journey.toDate) === activeFilter
-        );
-    }
+    const filterCounts = { All: matchingJourneys.length, Ongoing: 0, Upcoming: 0, Past: 0 };
+    const visibleJourneys = matchingJourneys.filter((journey) => {
+        const status = checkJourneyStatus(journey.fromDate, journey.toDate);
+        if (status !== "Invalid") filterCounts[status] += 1;
+        return activeFilter === "All" || status === activeFilter;
+    });
 
     useEffect(() => {
         if (!localStorage.getItem("authToken")) {
@@ -131,8 +139,8 @@ function JourneyPage() {
                     getSharedJourneys(),
                     getJourneyBalanceSummaries(),
                 ]);
-                setJourneys(sortJourneys(owned));
-                setSharedJourneys(sortJourneys(shared));
+                setJourneys(owned);
+                setSharedJourneys(shared);
                 setBalanceSummaries(summaries || []);
             } catch (error) {
                 console.error(error);
@@ -161,6 +169,7 @@ function JourneyPage() {
 
     function openTransactions(journey, shared, balanceTab) {
         const journeyId = journey.id ?? journey.journeyId;
+        if (journey.isNewShare) localStorage.setItem(openedShareKey(journey), "1");
         navigate(`/journeys/${journeyId}/transactions`, {
             state: {
                 ...(shared ? {
@@ -305,7 +314,7 @@ function JourneyPage() {
                                     <span>{summary.awaitingMyConfirmationCount}</span>
                                 </button>
                             )}
-                            <div className={`journey-time ${status.toLowerCase()}`}>{status}</div>
+                            <div className={`journey-time ${status.toLowerCase()}`}>{t(status)}</div>
                             <div className="journey-currency">{journey.defaultCurrency}</div>
                         </div>
                     </div>
@@ -339,8 +348,9 @@ function JourneyPage() {
                     {shared && (
                         <div className="shared-journey-info">
                             <span className="shared-by">
-                                <FaUserGroup />{" "}{t("Shared by:")}{" "}{journey.ownerEmail}
+                                <FaUserGroup aria-hidden="true" />{" "}{t("{owner} shared this with you", { owner: journey.ownerName || journey.ownerEmail })}
                             </span>
+                            {journey.isNewShare && <span className="permission-badge">{t("Newly shared")}</span>}
                             <span className={`permission-badge ${journey.permission.toLowerCase()}`}>
                                 {journey.permission === "READ" ? t("READ ONLY") : t("CAN EDIT")}
                             </span>
@@ -402,6 +412,7 @@ function JourneyPage() {
                                 key={t(filter)}
                                 type="button"
                                 className={activeFilter === filter ? "active" : ""}
+                                aria-pressed={activeFilter === filter}
                                 onClick={() => setActiveFilter(filter)}
                             >
                                 {t(filter)}
@@ -411,31 +422,20 @@ function JourneyPage() {
                     </div>
                 </div>
 
-                {filterJourneys(journeys).length > 0 ? (
+                <label className="journey-name-search">
+                    <FaSearch aria-hidden="true" />
+                    <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+                        aria-label={t("Search by journey name")} placeholder={t("Search by journey name")} />
+                </label>
+
+                {visibleJourneys.length > 0 ? (
                     <div className="journey-list">
-                        {filterJourneys(journeys).map((journey) => renderJourneyCard(journey))}
+                        {visibleJourneys.map((journey) => renderJourneyCard(journey, journey.receivedShare))}
                     </div>
                 ) : (
-                    <div className="journey-empty-state">
+                    <div className="journey-empty-state" role="status">
                         {t("There are no journeys matching this filter.")}
                     </div>
-                )}
-
-                {sharedJourneys.length > 0 && (
-                    <>
-                        <h2 className="journey-section-title">{t("Shared With Me")}</h2>
-                        {filterJourneys(sharedJourneys).length > 0 ? (
-                            <div className="journey-list">
-                                {filterJourneys(sharedJourneys).map(
-                                    (journey) => renderJourneyCard(journey, true)
-                                )}
-                            </div>
-                        ) : (
-                            <div className="journey-empty-state">
-                                {t("No shared journeys match this filter.")}
-                            </div>
-                        )}
-                    </>
                 )}
             </div>
         </AppLayout>

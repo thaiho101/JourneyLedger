@@ -22,4 +22,7 @@ public class SharedJourneyResponse {
     private String ownerEmail;
     private Currency defaultCurrency;
     private JourneyPermission permission;
+    private Long shareId;
+    private java.time.Instant sharedAt;
+    private String ownerName;
 }

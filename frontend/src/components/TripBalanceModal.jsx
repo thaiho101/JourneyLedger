@@ -321,18 +321,18 @@ function TripBalanceModal({
                                 <button type="button" aria-pressed={!offsets} onClick={() => { setPaymentMode("direct"); setAction(null); }}>{t("Pay directly")}</button>
                                 <button type="button" aria-pressed={offsets} onClick={() => { setPaymentMode("offset"); setAction(null); }}>{t("Offset suggestions")}</button>
                             </div>}
-                            <label><span>{t("Currency")}</span>
+                            {activeTab === "history" && <div className="balance-history-date-filters">
+                                <label><span>{t("From")}</span><input type="date" value={historyFrom} max={historyTo || undefined}
+                                    onChange={(event) => setHistoryFrom(event.target.value)} /></label>
+                                <label><span>{t("To")}</span><input type="date" value={historyTo} min={historyFrom || undefined}
+                                    onChange={(event) => setHistoryTo(event.target.value)} /></label>
+                            </div>}
+                            <label className="balance-currency-filter"><span>{t("Currency")}</span>
                                 <select value={currencyFilter} onChange={(event) => setCurrencyFilter(event.target.value)}>
                                     <option value="">{t("All currencies")}</option>
                                     {currencyOptions.map((currency) => <option key={currency}>{currency}</option>)}
                                 </select>
                             </label>
-                            {activeTab === "history" && <>
-                                <label><span>{t("From")}</span><input type="date" value={historyFrom} max={historyTo || undefined}
-                                    onChange={(event) => setHistoryFrom(event.target.value)} /></label>
-                                <label><span>{t("Through")}</span><input type="date" value={historyTo} min={historyFrom || undefined}
-                                    onChange={(event) => setHistoryTo(event.target.value)} /></label>
-                            </>}
                         </div>
                     )}
                     {activeTab === "balance" && !balanceLoading && !balanceError && (

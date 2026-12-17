@@ -388,3 +388,31 @@
         background: #feefeb;
     }
 }
+
+.journey-name-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(100%, 360px);
+    padding: 0 12px;
+    margin: 0 0 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    color: #475569;
+    background: #fff;
+}
+
+.journey-name-search:focus-within {
+    outline: 2px solid #1677d2;
+    outline-offset: 2px;
+}
+
+.journey-name-search input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+}

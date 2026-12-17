@@ -34,4 +34,6 @@ public class JourneyShare {
 
     @Enumerated(EnumType.STRING)
     private JourneyPermission permission;
+
+    private java.time.Instant sharedAt;
 }
