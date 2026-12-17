@@ -73,6 +73,7 @@ public class JourneyShareService {
         journeyShare.setJourney(journey);
         journeyShare.setUser(sharedUser);
         journeyShare.setPermission(req.getPermission());
+        journeyShare.setSharedAt(java.time.Instant.now());
 
         JourneyShare savedShare = journeyShareRepository.save(journeyShare);
         String actor = displayName(owner);
@@ -220,7 +221,8 @@ public class JourneyShareService {
                                             journey.getToDate(), 
                                             journey.getUser().getEmail(), 
                                             journey.getDefaultCurrency(),
-                                            share.getPermission());
+                                            share.getPermission(), share.getId(), share.getSharedAt(),
+                                            (journey.getUser().getFirstName() + " " + journey.getUser().getLastName()).trim());
         }).toList();
     }
 

@@ -240,7 +240,7 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
                             {Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}
                         </select>
                     </label>
-                    <label><span>{t("Currency")}</span>
+                    <label className="balance-currency-filter"><span>{t("Currency")}</span>
                         <select value={currencyFilter} onChange={(event) => {
                             setCurrencyFilter(event.target.value);
                             setSelectedPair(null);
