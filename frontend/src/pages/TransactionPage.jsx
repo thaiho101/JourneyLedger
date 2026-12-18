@@ -1,10 +1,11 @@
 import { getLocale, t } from "../i18n/language";
 import MoneyInput from "../components/MoneyInput";
 import { formatAmount, formatMoney, equalShare } from "../utils/money";
-import { FiPlus } from "react-icons/fi";
+import { indexTransactions, searchTransactions } from "../utils/transactionSearch";
+import { FiPlus, FiSearch, FiX } from "react-icons/fi";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { createTransaction, deleteTransaction, getCategorySummary, getTransactions, updateTransaction } from "../services/transactionService";
 import { getJourneyById } from "../services/journeyService";
 import { getJourneyParticipants } from "../services/journeyShareService";
@@ -195,6 +196,33 @@ function TransactionPage() {
     const [transactions, setTransactions] = useState([]);
     const { journeyId } = useParams();
     const location = useLocation();
+    const [search, setSearch] = useState(null);
+    const searchInput = useRef(null);
+    const searchToggle = useRef(null);
+    const searchOpen = search?.locationKey === location.key && search.open;
+    const query = searchOpen ? search.query : "";
+    const deferredSearch = useDeferredValue(search);
+    const effectiveQuery = query.trim() && deferredSearch?.locationKey === location.key ? deferredSearch.query : "";
+    const locale = getLocale();
+    const searchIndex = useMemo(() => indexTransactions(transactions, locale), [transactions, locale]);
+    const visibleTransactions = useMemo(
+        () => effectiveQuery.trim() ? searchTransactions(searchIndex, effectiveQuery) : transactions,
+        [effectiveQuery, searchIndex, transactions]
+    );
+
+    function updateSearch(query, open = true) {
+        setSearch({ locationKey: location.key, open, query });
+    }
+
+    function toggleSearch() {
+        if (searchOpen) {
+            updateSearch("", false);
+            return;
+        }
+        flushSync(() => updateSearch(""));
+        searchInput.current?.focus();
+    }
+
     const [transactionAccess, setTransactionAccess] = useState(null);
     const [actionMenu, setActionMenu] = useState(null);
     const [transactionDetails, setTransactionDetails] = useState(null);
@@ -1110,14 +1138,38 @@ function TransactionPage() {
             </div>
 
             <div className="add-transaction-toolbar">
-                <div>
+                <div className="transaction-toolbar-heading">
                     <h2>{t("Transactions")}</h2>
                     <p>{t("Add and manage expenses or journey budgets.")}</p>
                 </div>
 
                 <div className="transaction-toolbar-actions">
-                    <button type="button" className="transaction-history-button" onClick={() => setHistoryTarget({})}>
-                        <FaHistory aria-hidden="true" />{t("Transaction history")}</button>
+                    <div id="transaction-search" className="transaction-search" data-open={searchOpen} role="search">
+                        <FiSearch aria-hidden="true" />
+                        <input ref={searchInput} type="search" value={query}
+                            aria-label={t("Search transactions")} placeholder={t("Search transactions")}
+                            onChange={(event) => updateSearch(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key !== "Escape") return;
+                                updateSearch("", false);
+                                if (searchToggle.current?.offsetWidth) searchToggle.current.focus();
+                            }} />
+                        {query && <button type="button" aria-label={t("Clear transaction search")} onClick={() => {
+                            updateSearch("");
+                            searchInput.current?.focus();
+                        }}><FiX aria-hidden="true" /></button>}
+                    </div>
+                    <button type="button" className="transaction-history-button" aria-label={t("Transaction history")}
+                        onClick={() => setHistoryTarget({})}>
+                        <FaHistory aria-hidden="true" />
+                        <span className="transaction-history-full">{t("Transaction history")}</span>
+                        <span className="transaction-history-short">{t("History")}</span>
+                    </button>
+                    <button type="button" className="transaction-search-toggle" ref={searchToggle}
+                        aria-label={t(searchOpen ? "Close transaction search" : "Search transactions")}
+                        aria-expanded={Boolean(searchOpen)} aria-controls="transaction-search" onClick={toggleSearch}>
+                        {searchOpen ? <FiX aria-hidden="true" /> : <FiSearch aria-hidden="true" />}
+                    </button>
                     <button
                         type="button"
                         className="btn-primary add-transaction-button"
@@ -1458,7 +1510,10 @@ function TransactionPage() {
                         </tr>
                     </thead>
                     <tbody>
-                        {transactions.map((transaction) => (
+                        {effectiveQuery.trim() && visibleTransactions.length === 0 && (
+                            <tr><td colSpan={7} className="transaction-search-empty" role="status">{t("No matching transactions.")}</td></tr>
+                        )}
+                        {visibleTransactions.map((transaction) => (
                             <tr key={transaction.id} id={`transaction-${transaction.id}`}
                                 tabIndex={String(transaction.id) === String(focusTransactionId) ? -1 : undefined}>
                                 <td className="fixed-col-date">{formatDate(transaction.transactionDate)}</td>
