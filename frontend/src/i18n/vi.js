@@ -225,6 +225,8 @@ export default {
     "View all actions": "Xem tất cả việc cần xử lý",
     "Recent updates": "Cập nhật gần đây",
     "No recent updates.": "Chưa có cập nhật gần đây.",
+    "Balance": "Công nợ",
+    "View older notifications": "Xem thông báo cũ hơn",
     "Previous notifications": "Thông báo trước đó",
     "Balance over time": "Số dư theo thời gian",
     "Running balance. Activity below lists the exact time and balance for each point.": "Số dư sau từng hoạt động. Xem thời gian và số dư của từng mốc ở danh sách bên dưới.",

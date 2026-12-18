@@ -47,6 +47,40 @@
     margin-top: 0;
 }
 
+.journey-header-meta { display: contents; }
+.journey-date-compact { display: none; }
+
+@media (min-width: 769px) {
+    .topbar:has(.journey-header-title) {
+        height: auto;
+        min-height: 70px;
+        padding-block: 10px;
+    }
+
+    .journey-header-title {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+        text-align: start;
+    }
+
+    .journey-header-title .journey-name {
+        overflow: visible;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .journey-header-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+    }
+
+    .journey-header-meta .journey-route,
+    .journey-header-meta .journey-duration { font-size: 13px; }
+}
+
 /* Settlement workflow */
 .settlement-balance-modal {
     max-width: 980px;
@@ -1813,37 +1847,46 @@ tbody tr:nth-child(even) {
         flex: 1;
     }
 
-    .journey-header-title .journey-name {
-        margin-inline-end: 106px;
+    .journey-header-title .journey-route { font-size: 13px; }
+
+    .topbar:has(.journey-header-title) .mobile-header-actions { display: none; }
+
+    .journey-mobile-tools { display: flex; gap: 6px; }
+
+    .topbar .journey-mobile-tools .balance-trigger-button {
+        min-height: 44px;
+        padding-inline: 8px;
+        gap: 4px;
+        white-space: nowrap;
     }
 
-    .journey-header-title .journey-route {
-        font-size: 13px;
+    .mobile-balance-trigger { position: relative; }
+
+    .mobile-balance-trigger .balance-trigger-badge {
+        position: absolute;
+        inset: -4px -3px auto auto;
     }
 
-    .topbar:has(.journey-header-title) .mobile-header-actions {
-        grid-column: 2;
-    }
-
-    @media (min-width: 390px) {
-        .topbar:has(.journey-header-title) .journey-route {
-            margin-inline-end: 116px;
-        }
-
-        .topbar:has(.journey-header-title) .mobile-header-actions {
-            grid-row: 1;
-            align-self: end;
-        }
-
-        .topbar:has(.journey-header-title) .topbar-heading {
-            grid-row: 1;
-            min-height: 62px;
-        }
+    .journey-header-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 8px;
     }
 
     .journey-header-title .journey-duration {
-        display: none;
+        margin-inline-start: auto;
+        gap: 4px;
+        font-size: 12px;
     }
+
+    .journey-duration .journey-calendar-icon {
+        flex-shrink: 0;
+        font-size: 12px;
+    }
+
+    .journey-date-long { display: none; }
+    .journey-date-compact { display: inline; }
 
     .summary-content {
         display: grid;

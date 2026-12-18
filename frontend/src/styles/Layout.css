@@ -357,14 +357,14 @@
 
     .content-area {
         padding: 1px;
-        padding-bottom: calc(96px + env(safe-area-inset-bottom));
+        padding-bottom: calc(90px + env(safe-area-inset-bottom));
     }
 
     .mobile-nav {
         --dock-active-surface: #dceeff;
         --dock-active-highlight: none;
         position: fixed;
-        inset: auto 0 calc(10px + env(safe-area-inset-bottom)) 0;
+        inset: auto 0 calc(4px + env(safe-area-inset-bottom)) 0;
         z-index: 999;
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -384,15 +384,15 @@
             --dock-active-surface: linear-gradient(160deg, #effaffb3, #8acaff38 80%);
             --dock-active-highlight: inset 0 1px 1px #ffffffc7, inset 0 -1px 2px #3175a530;
             background:
-                radial-gradient(ellipse at 16% 0%, #ffffffad, transparent 48%),
-                linear-gradient(165deg, #ecf9ff65 5%, #e3f2ff24 50%, #aad4f75e);
+                radial-gradient(ellipse at 16% 0%, #ffffff82, transparent 48%),
+                linear-gradient(165deg, #ecf9ff48 5%, #e3f2ff18 50%, #aad4f747);
             border-color: #ffffffa6;
             box-shadow:
                 0 6px 20px #123f6926,
                 inset 0 1px 2px #ffffffec,
                 inset 0 -2px 4px #3d76aa40;
-            -webkit-backdrop-filter: blur(9px) saturate(155%);
-            backdrop-filter: blur(9px) saturate(155%);
+            -webkit-backdrop-filter: blur(7px) saturate(155%);
+            backdrop-filter: blur(7px) saturate(155%);
         }
     }
 
