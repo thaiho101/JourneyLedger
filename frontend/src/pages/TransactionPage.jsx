@@ -987,18 +987,18 @@ function TransactionPage() {
         };
     });
 
-    function DisplayDate(date) {
+    function DisplayDate(date, monthStyle = "long") {
         if (!date) return "";
         const dateString = date;
 
         // Split by parts so it parses exactly as written (Year-Month-Day)
         const [year, month, day] = dateString.split("-");
-        const dateObj = new Date(year, month - 1, day);
+        const dateObj = new Date(Date.UTC(year, month - 1, day));
 
         // Format options: June 20, 2026
         const options = {
             year: "numeric",
-            month: "long",
+            month: monthStyle,
             day: "numeric",
             timeZone: "UTC", // Prevents timezone shifts
         };
@@ -1013,20 +1013,31 @@ function TransactionPage() {
         title={
             <span className="journey-header-title">
                 <span className="journey-name">{journeyName}</span>
-                {journeyRoute?.journeyId === journeyId && (
-                    <JourneyRoute origin={journeyRoute.origin} destination={journeyRoute.destination} />
-                )}
-                <span className="journey-duration">
-                    <FaCalendarAlt className="journey-calendar-icon" />
-                    {DisplayDate(fromDate)} - {DisplayDate(toDate)}
+                <span className="journey-header-meta">
+                    {journeyRoute?.journeyId === journeyId && (
+                        <JourneyRoute origin={journeyRoute.origin} destination={journeyRoute.destination} />
+                    )}
+                    {fromDate && toDate && <span className="journey-duration">
+                        <FaCalendarAlt className="journey-calendar-icon" aria-hidden="true" />
+                        <span className="journey-date-long">{DisplayDate(fromDate)} – {DisplayDate(toDate)}</span>
+                        <span className="journey-date-compact">{DisplayDate(fromDate, "numeric")} – {DisplayDate(toDate, "numeric")}</span>
+                    </span>}
                 </span>
             </span>
         }
         mobileTopActions={
-            <button type="button" className="balance-trigger-button mobile-analysis-trigger" onClick={() => setAnalysisJourneyId(journeyId)}>
-                <FaChartPie aria-hidden="true" />
-                <span>{t("Analysis")}</span>
-            </button>
+            <div className="journey-mobile-tools">
+                <button type="button" className="balance-trigger-button mobile-analysis-trigger" onClick={() => setAnalysisJourneyId(journeyId)}>
+                    <FaChartPie aria-hidden="true" />
+                    <span>{t("Analysis")}</span>
+                </button>
+                <button type="button" className="balance-trigger-button mobile-balance-trigger" onClick={openBalanceModal}
+                    aria-label={tripActionCount > 0 ? `${t("Trip Balance")} (${tripActionCount})` : t("Trip Balance")}>
+                    <FaBalanceScale aria-hidden="true" />
+                    <span>{t("Balance")}</span>
+                    {tripActionCount > 0 && <span className="balance-trigger-badge" aria-hidden="true">{tripActionCount}</span>}
+                </button>
+            </div>
         }
         headerActions={
             <div className="journey-header-tools">

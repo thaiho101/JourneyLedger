@@ -98,6 +98,7 @@ export default function NotificationBell({ onActions, dock }) {
     const [inbox, setInbox] = useState(null);
     const latestRequest = useRef(null);
     const [error, setError] = useState("");
+    const [mobileLimit, setMobileLimit] = useState(null);
     const [showPrevious, setShowPrevious] = useState(false);
     const [showActions, setShowActions] = useState(false);
 
@@ -217,6 +218,7 @@ export default function NotificationBell({ onActions, dock }) {
         panel.style.setProperty("--notification-top", `${bounds.bottom + 8}px`);
         const mobile = button.classList.contains("notification-dock-trigger");
         panel.toggleAttribute("data-mobile", mobile);
+        setMobileLimit(mobile ? 15 : null);
         if (mobile) {
             panel.show();
         } else {
@@ -286,9 +288,14 @@ export default function NotificationBell({ onActions, dock }) {
                             <section>
                                 <h2>{t("Recent updates")}</h2>
                                 {updates.length === 0 && <p>{t("No recent updates.")}</p>}
-                                {updates.slice(0, 5).map(renderItem)}
+                                {updates.slice(0, mobileLimit ?? 5).map(renderItem)}
                             </section>
-                            {updates.length > 5 && (
+                            {mobileLimit != null && updates.length > mobileLimit && (
+                                <button type="button" className="notification-older" onClick={() => setMobileLimit((limit) => limit + 15)}>
+                                    {t("View older notifications")}
+                                </button>
+                            )}
+                            {mobileLimit == null && updates.length > 5 && (
                                 showPrevious ? <section><h2>{t("Previous notifications")}</h2>{updates.slice(5).map(renderItem)}</section>
                                     : <button type="button" onClick={() => setShowPrevious(true)}>{t("Previous notifications")}</button>
                             )}
