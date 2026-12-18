@@ -23,6 +23,7 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, mobileT
     const lastName = localStorage.getItem("lastName");
 
     const accountName = [firstName, lastName].filter(Boolean).join(" ");
+    const [notificationDock, setNotificationDock] = useState(null);
     const [source, setSource] = useState(null);
     const [avatarRevision, setAvatarRevision] = useState(0);
 
@@ -106,7 +107,7 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, mobileT
                     <div className="topbar-actions">
                         {headerActions && <div className="desktop-header-actions">{headerActions}</div>}
                         {mobileTopActions && <div className="mobile-top-actions">{mobileTopActions}</div>}
-                        <NotificationBell onActions={onNotificationActions} />
+                        <NotificationBell onActions={onNotificationActions} dock={notificationDock} />
                         <button type="button" className="btn-logout header-logout" onClick={handleLogout} aria-label={t("Log out")}>
                             <MdLogout className="header-logout-icon" aria-hidden="true" />
                             <span>{t("Log out")}</span>
@@ -119,25 +120,21 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, mobileT
                 </AvatarContext.Provider>
             </main>
 
-            <div className="mobile-nav">
-                <button
-                    onClick={() => navigate("/journeys")}
-                    className={isJourneyActive ? "active-nav" : ""}
-                >
-                    <MdOutlineTravelExplore style={{ fontSize: "24px" }} />{t("Journeys")}</button>
-
-                <button
-                    onClick={() => navigate("/account")}
-                    className={isPersonalAccountActive ? "active-nav" : ""}
-                >
-                    <AccountAvatar name={accountName} source={source} className="account-avatar mobile-account-avatar" />{t("User")}</button>
-
-                <button
-                    onClick={() => navigate("/settings")}
-                    className={isSettingsPageActive ? "active-nav" : ""}
-                >
-                    <MdOutlineSettings style={{ fontSize: "24px" }} />{t("Settings")}</button>
-            </div>
+            <nav className="mobile-nav" aria-label={t("Navigation")}>
+                <button type="button" onClick={() => navigate("/journeys")}
+                    className={isJourneyActive ? "active-nav" : ""} aria-current={isJourneyActive ? "page" : undefined}>
+                    <MdOutlineTravelExplore size={24} aria-hidden="true" />{t("Journeys")}
+                </button>
+                <button type="button" onClick={() => navigate("/settings")}
+                    className={isSettingsPageActive ? "active-nav" : ""} aria-current={isSettingsPageActive ? "page" : undefined}>
+                    <MdOutlineSettings size={24} aria-hidden="true" />{t("Settings")}
+                </button>
+                <div className="mobile-notification-slot" ref={setNotificationDock} />
+                <button type="button" onClick={() => navigate("/account")}
+                    className={isPersonalAccountActive ? "active-nav" : ""} aria-current={isPersonalAccountActive ? "page" : undefined}>
+                    <AccountAvatar name={accountName} source={source} className="account-avatar mobile-account-avatar" />{t("User")}
+                </button>
+            </nav>
 
         </div>
     );

@@ -294,6 +294,34 @@
 .analysis-category > details:last-child { text-align: start; }
 
 @media (max-width: 768px) {
+    .journey-analysis[open] {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        width: 100%;
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 0;
+        border-radius: 0;
+    }
+    .analysis-heading {
+        flex: none;
+        padding-top: calc(1rem + env(safe-area-inset-top));
+        border-bottom: 1px solid #dbe6ef;
+    }
+    .analysis-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-top: 1rem;
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+
     .journey-header-tools > .desktop-analysis-trigger { display: none; }
     .topbar .mobile-analysis-trigger { min-height: 44px; padding-inline: 0.65rem; }
 }
@@ -303,7 +331,6 @@
 }
 
 @media (max-width: 600px) {
-    .journey-analysis { width: calc(100% - 1rem); }
     .analysis-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .analysis-debt { grid-column: 1 / -1; }
     .analysis-personal dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
