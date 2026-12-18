@@ -364,7 +364,7 @@
         --dock-active-surface: #dceeff;
         --dock-active-highlight: none;
         position: fixed;
-        inset: auto 0 calc(4px + env(safe-area-inset-bottom)) 0;
+        inset: auto 0 env(safe-area-inset-bottom) 0;
         z-index: 999;
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
