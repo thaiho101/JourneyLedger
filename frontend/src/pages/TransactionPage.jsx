@@ -1022,9 +1022,15 @@ function TransactionPage() {
                 </span>
             </span>
         }
+        mobileTopActions={
+            <button type="button" className="balance-trigger-button mobile-analysis-trigger" onClick={() => setAnalysisJourneyId(journeyId)}>
+                <FaChartPie aria-hidden="true" />
+                <span>{t("Analysis")}</span>
+            </button>
+        }
         headerActions={
             <div className="journey-header-tools">
-                <button type="button" className="balance-trigger-button" onClick={() => setAnalysisJourneyId(journeyId)}>
+                <button type="button" className="balance-trigger-button desktop-analysis-trigger" onClick={() => setAnalysisJourneyId(journeyId)}>
                     <FaChartPie aria-hidden="true" />
                     <span>{t("Analysis")}</span>
                 </button>

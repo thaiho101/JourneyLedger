@@ -10,7 +10,7 @@ import { IoIosLogOut } from "react-icons/io";
 import { FaArrowLeft } from "react-icons/fa6";
 import NotificationBell from "./NotificationBell";
 
-function AppLayout({ title, children, headerActions, mobileTitleActions, onNotificationActions, showBackButton = false }) {
+function AppLayout({ title, children, headerActions, mobileTitleActions, mobileTopActions, onNotificationActions, showBackButton = false }) {
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -105,6 +105,7 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, onNotif
 
                     <div className="topbar-actions">
                         {headerActions && <div className="desktop-header-actions">{headerActions}</div>}
+                        {mobileTopActions && <div className="mobile-top-actions">{mobileTopActions}</div>}
                         <NotificationBell onActions={onNotificationActions} />
                         <button type="button" className="btn-logout header-logout" onClick={handleLogout} aria-label={t("Log out")}>
                             <MdLogout className="header-logout-icon" aria-hidden="true" />
