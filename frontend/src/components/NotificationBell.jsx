@@ -1,8 +1,9 @@
 import { t } from "../i18n/language";
 import { formatMoney } from "../utils/money";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FiBell, FiCheck, FiDollarSign, FiEdit2, FiFileText, FiTrash2, FiUserPlus, FiX } from "react-icons/fi";
+import { FiBell, FiCheck, FiDollarSign, FiEdit2, FiFileText, FiInbox, FiTrash2, FiUserPlus, FiX } from "react-icons/fi";
 import { API_BASE_URL } from "../config";
 import "../styles/NotificationBell.css";
 
@@ -88,38 +89,44 @@ function notificationDetail(item, detail, phrase) {
     return <>{parts[1]}<strong className={amountClass}>{formatMoney(parts[3], parts[2])}</strong>{parts[4]}</>;
 }
 
-export default function NotificationBell({ onActions }) {
+export default function NotificationBell({ onActions, dock }) {
     const navigate = useNavigate();
     const location = useLocation();
     const dialog = useRef(null);
     const trigger = useRef(null);
+    const list = useRef(null);
     const [inbox, setInbox] = useState(null);
     const latestRequest = useRef(null);
-    const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [showPrevious, setShowPrevious] = useState(false);
     const [showActions, setShowActions] = useState(false);
 
-    const load = useCallback(async (markSeen = false) => {
-        latestRequest.current?.abort();
+    const load = useCallback(async () => {
+        if (latestRequest.current) return;
         const controller = new AbortController();
         latestRequest.current = controller;
-        if (markSeen) setLoading(true);
         setError("");
         try {
             const data = await request("", undefined, controller.signal);
+            if (controller.signal.aborted) return;
             setInbox(data);
             onActions?.(data.actions);
-            if (markSeen) {
+            if (dialog.current?.open && data.newCount > 0) {
                 const ids = [...data.actions, ...data.updates]
                     .map((item) => item.notificationId).filter((id) => id != null);
-                await request("/seen", ids, controller.signal);
-                setInbox({ ...data, newCount: 0 });
+                if (ids.length) {
+                    await request("/seen", ids, controller.signal);
+                    if (!controller.signal.aborted) {
+                        setInbox((current) => current === data ? { ...current, newCount: 0 } : current);
+                    }
+                }
             }
         } catch (failure) {
-            if (failure.name !== "AbortError") setError(failure.message);
+            if (!controller.signal.aborted) setError(failure.message);
         } finally {
-            if (latestRequest.current === controller && markSeen) setLoading(false);
+            if (latestRequest.current === controller) {
+                latestRequest.current = null;
+            }
         }
     }, [onActions]);
 
@@ -135,11 +142,23 @@ export default function NotificationBell({ onActions }) {
         }, 30000);
         return () => {
             latestRequest.current?.abort();
+            latestRequest.current = null;
             window.clearInterval(timer);
             window.removeEventListener("focus", refresh);
             window.removeEventListener("journey-notifications-changed", refresh);
         };
     }, [load, location.key]);
+
+    useEffect(() => {
+        if (dialog.current?.open) dialog.current.close();
+    }, [location.key]);
+
+    useEffect(() => {
+        const breakpoint = window.matchMedia("(max-width: 768px)");
+        const closeOnLayoutChange = () => dialog.current?.close();
+        breakpoint.addEventListener("change", closeOnLayoutChange);
+        return () => breakpoint.removeEventListener("change", closeOnLayoutChange);
+    }, []);
 
     const actions = inbox?.actions ?? [];
     const updates = inbox?.updates ?? [];
@@ -186,28 +205,53 @@ export default function NotificationBell({ onActions }) {
         );
     }
 
+    function openNotifications(event) {
+        const panel = dialog.current;
+        if (panel.open) return;
+        const button = event.currentTarget;
+        trigger.current = button;
+        setShowActions(false);
+        setShowPrevious(false);
+        const bounds = button.getBoundingClientRect();
+        panel.style.setProperty("--notification-anchor", `${Math.max(16, window.innerWidth - bounds.right)}px`);
+        panel.style.setProperty("--notification-top", `${bounds.bottom + 8}px`);
+        const mobile = button.classList.contains("notification-dock-trigger");
+        panel.toggleAttribute("data-mobile", mobile);
+        if (mobile) {
+            panel.show();
+        } else {
+            panel.showModal();
+        }
+        panel.scrollTop = 0;
+        list.current.scrollTop = 0;
+        void load();
+    }
+
+    function badges() {
+        return <>
+            {newCount > 0 && <span className="notification-new-count">{newCount > 99 ? "99+" : newCount}</span>}
+            {actions.length > 0 && <span className="notification-action-count">{actions.length}</span>}
+        </>;
+    }
+
+    const triggerLabel = `${t("Notifications")} · ${t("New notifications")}: ${newCount} · ${t("Action needed ·")} ${actions.length}`;
     return (
         <>
-            <button type="button" ref={trigger} className="notification-trigger"
-                aria-label={`Notifications: ${newCount} new, ${actions.length} action needed`}
-                aria-haspopup="dialog"
-                onClick={() => {
-                    setShowActions(false);
-                    setShowPrevious(false);
-                    if (trigger.current) {
-                        dialog.current.style.setProperty("--notification-anchor",
-                            `${Math.max(16, window.innerWidth - trigger.current.getBoundingClientRect().right)}px`);
-                        dialog.current.style.setProperty("--notification-top",
-                            `${trigger.current.getBoundingClientRect().bottom + 8}px`);
-                    }
-                    dialog.current.showModal();
-                    void load(true);
-                }}>
+            <button type="button" className="notification-trigger" aria-label={triggerLabel}
+                aria-haspopup="dialog" onClick={openNotifications}>
                 <span className="notification-bell-icon" aria-hidden="true">🔔</span>
-                {newCount > 0 && <span className="notification-new-count">{newCount > 99 ? "99+" : newCount}</span>}
-                {actions.length > 0 && <span className="notification-action-count">{actions.length}</span>}
+                {badges()}
             </button>
-            <dialog ref={dialog} className="notification-panel" aria-label={t("Notifications")}
+            {dock && createPortal(
+                <button type="button" className="notification-dock-trigger" aria-label={triggerLabel}
+                    aria-haspopup="dialog" onClick={openNotifications}>
+                    <span className="notification-dock-icon">
+                        <FiInbox size={24} aria-hidden="true" />
+                        {badges()}
+                    </span>
+                    {t("Notifications")}
+                </button>, dock)}
+            {createPortal(<dialog ref={dialog} className="notification-panel" aria-label={t("Notifications")}
                 onClick={(event) => {
                     if (event.target !== event.currentTarget) return;
 
@@ -218,34 +262,40 @@ export default function NotificationBell({ onActions }) {
 
                     if (outside) panel.close();
                 }}
-                onClose={() => trigger.current?.focus()}>
-                <header><strong>{t("Notifications")}</strong>
-                    <button type="button" onClick={() => dialog.current.close()} aria-label={t("Close notifications")}>×</button>
+                onClose={(event) => {
+                    if (!event.currentTarget.hasAttribute("data-mobile")) trigger.current?.focus({ preventScroll: true });
+                }}>
+                <header>
+                    <strong>{t("Notifications")}</strong>
+                    <button type="button" className="notification-close" onClick={() => dialog.current.close()} aria-label={t("Close notifications")}>×</button>
                 </header>
-                {loading ? <p role="status">{t("Loading notifications…")}</p> : (
-                    <>
-                        {error && <p role="alert">{error} <button type="button" onClick={() => void load(true)}>{t("Retry")}</button></p>}
-                        {actions.length > 0 && (
+                <div className="notification-list" ref={list}>
+                    {error && <p role="alert">{error} <button type="button" onClick={() => void load()}>{t("Retry")}</button></p>}
+                    {!inbox && !error && <p className="notification-loading" role="status">{t("Loading notifications…")}</p>}
+                    {inbox && (
+                        <>
+                            {actions.length > 0 && (
+                                <section>
+                                    <h2>{t("Action needed ·")}{" "}{actions.length}</h2>
+                                    {(showActions ? actions : actions.slice(0, 5)).map(renderItem)}
+                                    {!showActions && actions.length > 5 && (
+                                        <button type="button" onClick={() => setShowActions(true)}>{t("View all actions")}</button>
+                                    )}
+                                </section>
+                            )}
                             <section>
-                                <h2>{t("Action needed ·")}{" "}{actions.length}</h2>
-                                {(showActions ? actions : actions.slice(0, 5)).map(renderItem)}
-                                {!showActions && actions.length > 5 && (
-                                    <button type="button" onClick={() => setShowActions(true)}>{t("View all actions")}</button>
-                                )}
+                                <h2>{t("Recent updates")}</h2>
+                                {updates.length === 0 && <p>{t("No recent updates.")}</p>}
+                                {updates.slice(0, 5).map(renderItem)}
                             </section>
-                        )}
-                        <section>
-                            <h2>{t("Recent updates")}</h2>
-                            {updates.length === 0 && <p>{t("No recent updates.")}</p>}
-                            {updates.slice(0, 5).map(renderItem)}
-                        </section>
-                        {updates.length > 5 && (
-                            showPrevious ? <section><h2>{t("Previous notifications")}</h2>{updates.slice(5).map(renderItem)}</section>
-                                : <button type="button" onClick={() => setShowPrevious(true)}>{t("Previous notifications")}</button>
-                        )}
-                    </>
-                )}
-            </dialog>
+                            {updates.length > 5 && (
+                                showPrevious ? <section><h2>{t("Previous notifications")}</h2>{updates.slice(5).map(renderItem)}</section>
+                                    : <button type="button" onClick={() => setShowPrevious(true)}>{t("Previous notifications")}</button>
+                            )}
+                        </>
+                    )}
+                </div>
+            </dialog>, document.body)}
         </>
     );
 }

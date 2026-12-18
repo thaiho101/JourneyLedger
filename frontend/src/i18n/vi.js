@@ -202,6 +202,8 @@ export default {
     "Update Journey": "Cập nhật chuyến đi",
     "Submit": "Lưu",
     "Journeys": "Chuyến đi",
+    "Navigation": "Điều hướng",
+    "New notifications": "Thông báo mới",
     "Personal Account": "Tài khoản cá nhân",
     "Log out": "Đăng xuất",
     "Go back": "Quay lại",
