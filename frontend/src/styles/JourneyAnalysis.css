@@ -7,6 +7,8 @@
 }
 
 .journey-analysis {
+    --analysis-payable: #a64038;
+    --analysis-receivable: #145b45;
     box-sizing: border-box;
     position: fixed;
     inset: 0;
@@ -98,9 +100,9 @@
     overflow-wrap: anywhere;
 }
 
-.analysis-total { background: #fff2e3; color: #87401b; }
-.analysis-yours { background: #eaf6ff; color: #125a91; }
-.analysis-debt { background: #f6f9fc; }
+.analysis-total { background: #fff; color: #87401b; }
+.analysis-yours { background: #fff; color: #125a91; }
+.analysis-debt { background: #fff; }
 
 .analysis-debt-values {
     display: grid;
@@ -118,13 +120,13 @@
     border: 1px solid #c6e5d6;
     border-radius: 10px;
     background: #e7f7ef;
-    color: #145b45;
+    color: var(--analysis-receivable);
 }
 
 .analysis-debt-values > :first-child {
-    border-color: #efd5bb;
-    background: #fff0e3;
-    color: #87401b;
+    border-color: #f0cec9;
+    background: #fff1ee;
+    color: var(--analysis-payable);
 }
 
 .analysis-debt-values strong { font-size: clamp(1rem, 1.6vw, 1.3rem); }
@@ -151,6 +153,7 @@
 .analysis-chart-tabs button[aria-pressed="true"] { background: #135d99; color: #fff; }
 
 .analysis-chart-content {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -163,10 +166,22 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
+    position: relative;
     background: #e5edf5;
 }
 
+.analysis-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.analysis-ring circle { fill: none; stroke-width: 14; cursor: pointer; }
+.analysis-leaders { display: none; }
+@media (min-width: 1100px) {
+    .analysis-chart-content { flex-wrap: nowrap; gap: 1.5rem; }
+    .analysis-ring { width: min(53%, 15rem); flex-shrink: 0; }
+    .analysis-leaders { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .analysis-leaders polyline { fill: none; stroke-width: 1.25; }
+}
+
 .analysis-ring > div {
+    position: relative;
     width: 72%;
     aspect-ratio: 1;
     display: flex;
@@ -182,13 +197,21 @@
 .analysis-chart-content ul,
 .analysis-expenses { list-style: none; padding: 0; margin: 0; }
 .analysis-chart-content ul { flex: 1 1 8rem; }
-.analysis-chart-content li {
+.analysis-chart-content li button {
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.55rem;
     align-items: start;
     padding-block: 0.35rem;
 }
+.analysis-chart-content li button[aria-pressed="true"] { background: #edf4ff; }
 .analysis-chart-content i { margin-top: 0.35rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; }
 .analysis-chart-content li span,
 .analysis-member span { overflow-wrap: anywhere; }
@@ -198,9 +221,9 @@
     margin-top: 0.55rem;
     border: 1px solid #dbe6ef;
     border-radius: 10px;
-    background: #f7f9fc;
+    background: #fff;
 }
-.analysis-member[data-current="true"] { background: #eaf6ff; }
+.analysis-member[data-owner="true"] > summary { background: #fff8d9; border-radius: 9px; }
 .analysis-member-columns {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) repeat(3, minmax(0, 1fr));
@@ -210,8 +233,8 @@
     font-size: 0.875rem;
 }
 .analysis-panel > .analysis-member-columns { color: #526a7f; font-weight: 700; }
-.analysis-member summary { cursor: pointer; list-style: none; }
-.analysis-member summary::-webkit-details-marker { display: none; }
+.analysis-member > summary { cursor: pointer; list-style: none; }
+.analysis-member > summary::-webkit-details-marker { display: none; }
 .analysis-member-columns > :not(:first-child) { text-align: end; }
 .analysis-member-name { display: flex; align-items: center; gap: 0.4rem; }
 .analysis-member-avatar {
@@ -220,10 +243,22 @@
     flex: 0 0 1.6rem;
     height: 1.6rem;
     border-radius: 50%;
-    color: white;
+    color: #173e5a;
+    background: #eaf2f9;
+    overflow: hidden;
 }
-.analysis-member-columns > :nth-child(3) strong { color: #87401b; }
-.analysis-member-columns > :nth-child(4) strong { color: #145b45; }
+.analysis-member-name small,
+.analysis-expenses small { display: block; color: #526a7f; }
+.analysis-amount,
+.analysis-member-columns strong,
+.analysis-ring strong,
+.analysis-member-values strong,
+.analysis-personal dd { color: #0047ff; }
+.analysis-member-columns strong[data-tone="payable"] { color: var(--analysis-payable); }
+.analysis-member-columns strong[data-tone="receivable"] { color: var(--analysis-receivable); }
+.analysis-member-columns strong[data-tone="neutral"] { color: #526a7f; }
+.analysis-treat-count { white-space: nowrap; }
+.analysis-treat-label,
 .analysis-cell-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .analysis-personal {
     margin-top: 1rem;
@@ -234,8 +269,8 @@
 }
 .analysis-personal h3 { margin: 0 0 0.5rem; }
 .analysis-personal dl { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
-.analysis-personal dt { font-size: 0.85rem; color: #526a7f; }
-.analysis-personal dd { margin: 0; font-weight: 700; }
+.analysis-personal dt { font-size: 0.85rem; font-weight: 700; }
+.analysis-personal dd { margin: 0; }
 
 .analysis-member-values,
 .analysis-expenses { padding: 0 0.45rem 0.75rem; }
@@ -246,9 +281,22 @@
     gap: 0.5rem;
     padding-block: 0.25rem;
 }
-.analysis-expenses { border-top: 1px solid #e5edf5; }
-.analysis-member strong,
-.analysis-chart-content strong { text-align: end; }
+.analysis-member-values span { font-weight: 700; }
+.analysis-member-values strong { font-weight: 400; }
+.analysis-breakdown,
+.analysis-transaction-list { padding: 0.5rem; }
+.analysis-breakdown summary { cursor: pointer; padding-block: 0.25rem; }
+.analysis-transaction-list h4 { margin: 0 0 0.3rem; }
+.analysis-transaction-list > ul { max-height: 14rem; overflow-y: auto; }
+.analysis-expenses li { border-top: 1px solid #e5edf5; }
+.analysis-expenses li > :last-child { text-align: end; }
+.analysis-expenses > .analysis-category { display: block; }
+.analysis-category > details:last-child { text-align: start; }
+
+@media (max-width: 768px) {
+    .journey-header-tools > .desktop-analysis-trigger { display: none; }
+    .topbar .mobile-analysis-trigger { min-height: 44px; padding-inline: 0.65rem; }
+}
 
 @media (max-width: 960px) {
     .analysis-columns { grid-template-columns: minmax(0, 1fr); }

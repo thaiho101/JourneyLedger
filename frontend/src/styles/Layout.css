@@ -4,6 +4,7 @@
     box-shadow: inset 4px 0 0 white;
 }
 
+.mobile-top-actions,
 .mobile-nav,
 .mobile-header-actions {
     display: none;
@@ -350,6 +351,7 @@
 
     .app-layout { position: relative; }
     .app-layout .sidebar { padding-top: 64px; box-sizing: border-box; }
+    .mobile-top-actions { display: flex; }
     .desktop-header-actions, .header-logout span { display: none; }
     .header-logout-icon { font-size: 24px; }
 
