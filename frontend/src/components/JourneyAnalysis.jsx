@@ -4,6 +4,8 @@ import { getLocale, t } from "../i18n/language";
 import { getSettlements } from "../services/settlementService";
 import { summarizeJourney } from "../utils/journeyAnalysis";
 import { formatMoney } from "../utils/money";
+import { useJourneyLoans } from "../hooks/useJourneyLoans";
+import { loanTotals } from "../utils/loanBalances";
 import JourneyAvatar from "./JourneyAvatar";
 import "../styles/JourneyAnalysis.css";
 
@@ -154,9 +156,11 @@ export default function JourneyAnalysis({
     const [payments, setPayments] = useState(null);
     const [paymentError, setPaymentError] = useState(false);
     const [attempt, retry] = useState(0);
+    const loanState = useJourneyLoans(journeyId);
+    const loans = loanState.book?.loans ?? [];
     const debts = journeyBalance?.directPayments;
     const currencies = [...new Set([
-        defaultCurrency, ...transactions.map((item) => item.currency),
+        defaultCurrency, ...loans.map((loan) => loan.currency), ...transactions.map((item) => item.currency),
         ...(payments ?? []).map((item) => item.currency), ...(debts ?? []).map((item) => item.currency),
     ].filter(Boolean))].sort();
     const currency = currencies.includes(selectedCurrency) ? selectedCurrency : currencies[0];
@@ -194,6 +198,8 @@ export default function JourneyAnalysis({
     const members = report.people.filter((person) => person.id != null || person.expenses.length
         || person.paid || person.sent || person.received || person.owes || person.due
         || person.pendingSent || person.pendingReceived);
+    const byMember = new Map(members.map((person) => [person.id, loanTotals(loans, person.id, currency)]));
+    const myLoans = byMember.get(mine?.id);
     const columns = ["Member", "Share of expenses", "Still owes", "Still to receive"];
     const nameForId = (id) => name(report.people.find((person) => person.id === id) ?? { id });
     const cashFlow = (person) => [
@@ -223,11 +229,15 @@ export default function JourneyAnalysis({
                     <div className="analysis-debt">
                         {t("Your direct balances")}
                         <div className="analysis-debt-values">
-                            <span>{t("Still owes")}<strong>{canShowDebt && mine ? money(mine.owes) : "—"}</strong></span>
-                            <span>{t("Still to receive")}<strong>{canShowDebt && mine ? money(mine.due) : "—"}</strong></span>
+                            <span>{t("Still owes")}<strong>{canShowDebt && mine ? money(mine.owes + (myLoans?.owes ?? 0)) : "—"}</strong></span>
+                            <span>{t("Still to receive")}<strong>{canShowDebt && mine ? money(mine.due + (myLoans?.due ?? 0)) : "—"}</strong></span>
                         </div>
                     </div>
                 </section>
+                {loanState.error && <p role="alert">{loanState.error}{" "}
+                    <button type="button" onClick={loanState.refresh}>{t("Try again")}</button>
+                </p>}
+                {!loanState.book && !loanState.error && <p role="status">{t("Loading loans…")}</p>}
                 {balanceError && <p role="status">{t("Direct balances could not be loaded.")}</p>}
                 <div className="analysis-columns">
                     <section className="analysis-panel">
@@ -247,8 +257,9 @@ export default function JourneyAnalysis({
                         <div className="analysis-member-columns" aria-hidden="true">
                             {columns.map((label) => <span key={label}>{t(label)}</span>)}
                         </div>
-                        {members.map((person) => (
-                            <details key={person.id ?? "unassigned"} className="analysis-member" data-owner={Boolean(person.owner)}>
+                        {members.map((person) => {
+                            const loan = byMember.get(person.id);
+                            return <details key={person.id ?? "unassigned"} className="analysis-member" data-owner={Boolean(person.owner)}>
                                 <summary className="analysis-member-columns">
                                     <span className="analysis-member-name">
                                         <JourneyAvatar journeyId={journeyId} userId={person.id}
@@ -257,8 +268,8 @@ export default function JourneyAnalysis({
                                     </span>
                                     {[
                                         [person.cost, "expense"],
-                                        [canShowDebt ? person.owes : null, "payable"],
-                                        [canShowDebt ? person.due : null, "receivable"],
+                                        [canShowDebt ? person.owes + loan.owes : null, "payable"],
+                                        [canShowDebt ? person.due + loan.due : null, "receivable"],
                                     ].map(([amount, tone], index) => (
                                         <span key={columns[index + 1]}>
                                             <span className="analysis-cell-label">{t(columns[index + 1])} </span>
@@ -269,6 +280,14 @@ export default function JourneyAnalysis({
                                     ))}
                                 </summary>
                                 <div className="analysis-member-values">
+                                    {canShowDebt && loan.owes > 0 && <div>
+                                        <span>{t("Still owes")} · {t("Expense balance")} / {t("Loan balance")}</span>
+                                        <strong>{money(person.owes)} / {money(loan.owes)}</strong>
+                                    </div>}
+                                    {canShowDebt && loan.due > 0 && <div>
+                                        <span>{t("Still to receive")} · {t("Expense balance")} / {t("Loan balance")}</span>
+                                        <strong>{money(person.due)} / {money(loan.due)}</strong>
+                                    </div>}
                                     {cashFlow(person).map(([label, amount]) => (
                                         <div key={label}><span>{t(label)}</span><strong>{amount == null ? "—" : money(amount)}</strong></div>
                                     ))}
@@ -287,8 +306,8 @@ export default function JourneyAnalysis({
                                         </li>)}
                                     </ul>
                                 </div>}
-                            </details>
-                        ))}
+                            </details>;
+                        })}
                     </section>
                 </div>
                 {mine && <section className="analysis-personal">

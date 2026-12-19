@@ -25,6 +25,9 @@ async function request(path = "", body, signal) {
 }
 
 const notificationStyles = {
+    LOAN_PENDING: { Icon: FiDollarSign, tone: "payment" },
+    LOAN_CONFIRMED: { Icon: FiCheck, tone: "positive" },
+    LOAN_REJECTED: { Icon: FiX, tone: "removed" },
     PAYMENT: { Icon: FiDollarSign, tone: "payment" },
     PAYMENT_CONFIRMED: { Icon: FiCheck, tone: "positive" },
     PAYMENT_REJECTED: { Icon: FiX, tone: "removed" },
@@ -50,6 +53,12 @@ function notificationText(item, phrase) {
 }
 
 function notificationDetail(item, detail, phrase) {
+    if (item.loanId != null) {
+        const phrases = item.repayment
+            ? { LOAN_PENDING: " requested confirmation of a repayment of ", LOAN_CONFIRMED: " confirmed your repayment of ", LOAN_REJECTED: " rejected your repayment of " }
+            : { LOAN_PENDING: " requested confirmation of a loan of ", LOAN_CONFIRMED: " confirmed your loan request for ", LOAN_REJECTED: " rejected your loan request for " };
+        return <>{t(phrases[item.kind])}<strong>{formatMoney(item.amount, item.currency)}</strong></>;
+    }
     if (item.paymentId != null && item.amount != null && item.currency) {
         const amount = formatMoney(item.amount, item.currency);
         const outgoing = item.kind === "PAYMENT_CONFIRMED" || item.kind === "PAYMENT_REJECTED";
@@ -179,7 +188,9 @@ export default function NotificationBell({ onActions, dock }) {
             deletedTransactionMessage: item.kind === "TRANSACTION_DELETED" ? item.message ?? "" : null,
         };
         navigate(`/journeys/${item.journeyId}/transactions`, {
-            state: item.paymentId == null ? transactionState : {
+            state: item.loanId != null
+                ? { openBalanceModal: true, balanceTab: "loans", focusLoanId: item.loanId }
+                : item.paymentId == null ? transactionState : {
                 openBalanceModal: true, balanceTab: "history", focusPaymentId: item.paymentId,
             },
         });
@@ -187,10 +198,11 @@ export default function NotificationBell({ onActions, dock }) {
 
     function renderItem(item) {
         const payment = item.paymentId != null;
+        const loan = item.loanId != null;
         const { Icon = FiBell, tone = "edited", phrase } = notificationStyles[item.kind] ?? {};
         const { actor, detail } = notificationText(item, phrase);
         return (
-            <button type="button" key={item.notificationId ?? `payment-${item.paymentId}`}
+            <button type="button" key={item.notificationId ?? `${item.kind}-${item.loanEntryId ?? item.paymentId}`}
                 className={`notification-item${item.read ? "" : " notification-unread"}`}
                 onClick={() => void follow(item)}>
                 <strong>{item.journeyName}</strong>
@@ -199,8 +211,9 @@ export default function NotificationBell({ onActions, dock }) {
                     {actor && <strong className="notification-actor">{actor}</strong>}
                     {notificationDetail(item, detail, phrase)}
                 </span>
-                {payment && <span className="notification-review">
-                    {item.kind === "PAYMENT" ? t("Review →") : t("View payment →")}
+                {(payment || loan) && <span className="notification-review">
+                    {item.kind === "PAYMENT" || item.kind === "LOAN_PENDING" ? t("Review →")
+                        : loan ? t("View loan →") : t("View payment →")}
                 </span>}
             </button>
         );
