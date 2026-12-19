@@ -58,7 +58,7 @@ function ReportPages({ document }) {
     );
 }
 
-export default function BalanceReport({ journeyName, title, scope, headers, rows, headerTarget }) {
+export default function BalanceReport({ journeyName, title, scope, headers, rows, headerTarget, sections = [] }) {
     const dialog = useRef(null);
     const objectUrl = useRef(null);
     const loadingTask = useRef(null);
@@ -83,11 +83,19 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
             ]);
             pdfMake.addVirtualFileSystem(fonts);
             const theme = getComputedStyle(window.document.documentElement);
-            const pdfRows = rows.map((row) => row.map((cell) =>
+            const pdfRows = (data) => data.map((row) => row.map((cell) =>
                 typeof cell === "object" && cell?.moneyTone
                     ? { text: cell.text, color: theme.getPropertyValue(`--money-${cell.moneyTone}`).trim(), bold: true }
                     : cell ?? ""
             ));
+            const reportTable = (columns, data) => ({
+                layout: "lightHorizontalLines",
+                table: {
+                    headerRows: 1,
+                    widths: columns.map(() => "*"),
+                    body: [columns.map((text) => ({ text, bold: true, fillColor: "#eef3f7" })), ...pdfRows(data)],
+                },
+            });
             const document = pdfMake.createPdf({
                 pageOrientation: headers.length > 4 ? "landscape" : "portrait",
                 defaultStyle: { fontSize: 10, color: "#172b42" },
@@ -96,17 +104,11 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
                     { text: title, fontSize: 20, bold: true, margin: [0, 0, 0, 12] },
                     ...(scope ? [{ text: scope, margin: [0, 0, 0, 6] }] : []),
                     { text: new Date().toLocaleString(getLocale()), margin: [0, 0, 0, 12] },
-                    {
-                        layout: "lightHorizontalLines",
-                        table: {
-                            headerRows: 1,
-                            widths: headers.map(() => "*"),
-                            body: [
-                                headers.map((text) => ({ text, bold: true, fillColor: "#eef3f7" })),
-                                ...pdfRows,
-                            ],
-                        },
-                    },
+                    ...(rows.length ? [reportTable(headers, rows)] : []),
+                    ...sections.flatMap((section) => [
+                        { text: section.title, fontSize: 15, bold: true, margin: [0, 14, 0, 6] },
+                        reportTable(section.headers, section.rows),
+                    ]),
                 ],
                 footer: (page, total) => ({ text: `${page} / ${total}`, alignment: "center", fontSize: 9 }),
             });
@@ -147,7 +149,7 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
 
     return headerTarget && createPortal(
         <div className="balance-report">
-            <button type="button" className="balance-pdf-action" onClick={showPreview} disabled={pending || rows.length === 0}>
+            <button type="button" className="balance-pdf-action" onClick={showPreview} disabled={pending || (rows.length === 0 && sections.length === 0)}>
                 <PdfIcon />
                 {pending ? t("Preparing PDF…") : t("Export PDF")}
             </button>

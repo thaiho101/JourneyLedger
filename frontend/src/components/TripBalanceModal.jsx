@@ -1,4 +1,8 @@
 import { getLocale, t } from "../i18n/language";
+import JourneyLoans from "./JourneyLoans";
+import { useJourneyLoans } from "../hooks/useJourneyLoans";
+import { loanReportSection } from "../utils/loanReport";
+import { combineLoanBalances } from "../utils/loanBalances";
 import MoneyInput from "./MoneyInput";
 import { FiArrowRight, FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
 import BalanceAvatar from "./BalanceAvatar";
@@ -53,14 +57,22 @@ function TripBalanceModal({
     refreshBalance,
     initialTab = "balance",
     focusPaymentId = null,
+    focusLoanId = null,
+    defaultCurrency,
 }) {
+    const loanState = useJourneyLoans(journeyId);
+    const loans = loanState.book?.loans ?? [];
+    const waitingOnViewer = loans.reduce((count, loan) => count
+        + [loan.principal, ...loan.repayments].filter((entry) =>
+            entry.status === "PENDING" && entry.createdBy.id !== loanState.book.viewerId).length, 0);
     const [reportTarget, setReportTarget] = useState(null);
-    const [activeTab, setActiveTab] = useState(initialTab === "history" ? "history" : "balance");
+    const [activeTab, setActiveTab] = useState(initialTab === "history" || initialTab === "loans" ? initialTab : "balance");
     const [paymentMode, setPaymentMode] = useState("direct");
     const offsets = paymentMode === "offset";
     const debts = useMemo(() => (offsets ? journeyBalance?.offsetPayments : journeyBalance?.directPayments) ?? [],
         [journeyBalance, offsets]);
     const [currencyFilter, setCurrencyFilter] = useState("");
+    const loanReport = loanReportSection(loans.filter((loan) => !currencyFilter || loan.currency === currencyFilter));
     const [historyFrom, setHistoryFrom] = useState("");
     const [historyTo, setHistoryTo] = useState("");
     const [currentUser, setCurrentUser] = useState(null);
@@ -121,10 +133,12 @@ function TripBalanceModal({
         return () => { active = false; };
     }, [journeyId]);
 
+    const directBalances = combineLoanBalances(journeyBalance?.directPayments ?? [], loans);
+    const displayDebts = offsets ? debts : directBalances;
     const currencyOptions = [...new Set(
-        (activeTab === "history" ? settlements : [...(journeyBalance?.directPayments ?? []), ...(journeyBalance?.offsetPayments ?? [])]).map((item) => item.currency)
+        (activeTab === "history" ? settlements : [...directBalances, ...(journeyBalance?.offsetPayments ?? [])]).map((item) => item.currency)
     )].sort();
-    const visibleDebts = debts.filter((debt) => !currencyFilter || debt.currency === currencyFilter);
+    const visibleDebts = displayDebts.filter((debt) => !currencyFilter || debt.currency === currencyFilter);
     const visibleHistory = settlements.filter((item) => {
         const date = (item.createdAt || item.settledAt || "").slice(0, 10);
         return (!currencyFilter || item.currency === currencyFilter)
@@ -312,10 +326,14 @@ function TripBalanceModal({
                     </button>
                     <button type="button" className={activeTab === "person" ? "active" : ""}
                         onClick={() => { setActiveTab("person"); setAction(null); }}>{t("By person")}</button>
+                    <button type="button" className={activeTab === "loans" ? "active" : ""}
+                        onClick={() => { setActiveTab("loans"); setCurrencyFilter(""); setAction(null); }}>
+                        {t("Loans")}{waitingOnViewer > 0 && <span className="pending-count">{waitingOnViewer}</span>}
+                    </button>
                 </div>
 
                 <div className="balance-modal-body settlement-modal-body">
-                    {activeTab !== "person" && (
+                    {(activeTab === "balance" || activeTab === "history") && (
                         <div className="balance-report-filters">
                             {activeTab === "balance" && <div className="balance-payment-modes" role="group" aria-label={t("Payment options")}>
                                 <button type="button" aria-pressed={!offsets} onClick={() => { setPaymentMode("direct"); setAction(null); }}>{t("Pay directly")}</button>
@@ -337,21 +355,37 @@ function TripBalanceModal({
                     )}
                     {activeTab === "balance" && !balanceLoading && !balanceError && (
                         <BalanceReport headerTarget={reportTarget} journeyName={journeyName} title={offsets ? t("Offset suggestions") : t("Direct balances")} scope={reportFilters}
-                            headers={["Still owes", "Will receive", "Amount"].map((label) => t(label))}
-                            rows={visibleDebts.map((debt) => [debt.fromUserName, debt.toUserName, formatMoney(debt.amount, debt.currency)])} />
+                            sections={loanReport.rows.length ? [loanReport] : []}
+                            headers={(offsets ? ["Still owes", "Will receive", "Amount"]
+                                : ["Still owes", "Will receive", "Expense balance", "Loan balance", "Amount"]).map((label) => t(label))}
+                            rows={visibleDebts.map((debt) => [debt.fromUserName, debt.toUserName,
+                                ...(offsets ? [] : [formatMoney(debt.expense / 100, debt.currency), formatMoney(debt.loan / 100, debt.currency)]),
+                                formatMoney(debt.amount, debt.currency)])} />
                     )}
                     {activeTab === "history" && !historyLoading && !historyError && (
                         <BalanceReport headerTarget={reportTarget} journeyName={journeyName} title={t("Payment history")} scope={reportFilters}
+                            sections={loanReport.rows.length ? [{ ...loanReport, title: t("Loans · all dates") }] : []}
                             headers={["Date", "From", "To", "Amount", "Status", "Note"].map((label) => t(label))}
                             rows={visibleHistory.map((item) => [formatDate(item.createdAt || item.settledAt),
                                 item.fromUserName, item.toUserName, formatMoney(item.amount, item.currency),
                                 t(item.status), item.note || ""])} />
                     )}
-                    {activeTab === "balance" ? (
+                    {activeTab === "loans" && loanState.book && (
+                        <BalanceReport headerTarget={reportTarget} journeyName={journeyName}
+                            title={loanReport.title} headers={loanReport.headers} rows={loanReport.rows} />
+                    )}
+                    {activeTab === "loans" ? (
+                        <JourneyLoans journeyId={journeyId} participants={participants}
+                            defaultCurrency={defaultCurrency || "USD"} loanState={loanState} focusLoanId={focusLoanId} />
+                    ) : activeTab === "balance" ? (
                         <>
+                            {!offsets && loanState.error && <p role="alert">{loanState.error}{" "}
+                                <button type="button" onClick={loanState.refresh}>{t("Try again")}</button>
+                            </p>}
+                            {!offsets && !loanState.book && !loanState.error && <p role="status">{t("Loading loans…")}</p>}
                             <div className="balance-modal-summary">
-                                <p>{offsets && t("Each suggestion is an alternative. One transfer can cover multiple debts. Confirmed payments update the remaining suggestions.")}</p>
-                                {!balanceLoading && !balanceError && (
+                                <p>{offsets && t("Offset suggestions apply to shared expenses.")}</p>
+                                {!balanceLoading && !balanceError && (offsets || loanState.book) && (
                                     <span className={`balance-status ${visibleDebts.length === 0 ? "settled" : "open"}`}>
                                         {visibleDebts.length === 0
                                             ? (offsets ? t("No offset suggestions") : t("All settled up"))
@@ -369,7 +403,7 @@ function TripBalanceModal({
                                     <button type="button" onClick={refreshBalance}>{t("Try again")}</button>
                                 </div>
                             ) : visibleDebts.length === 0 ? (
-                                <div className="balance-empty">
+                                (offsets || loanState.book) && <div className="balance-empty">
                                     <span className="balance-empty-icon">✓</span>
                                     <div>
                                         <strong>{offsets ? t("No offset suggestions") : t("Everyone is settled up")}</strong>
@@ -378,10 +412,11 @@ function TripBalanceModal({
                                 </div>
                             ) : (
                                 <div className="debt-list">
-                                    {visibleDebts.map((debt) => (
-                                        <article
+                                    {visibleDebts.map((debt) => {
+                                        const expenseDebt = offsets ? debt : debt.expenseDebt;
+                                        return <article
                                             className="debt-row settlement-debt-row"
-                                            key={`${debt.debtPath.join("-")}-${debt.currency}`}
+                                            key={debt.key ?? `${debt.debtPath.join("-")}-${debt.currency}`}
                                         >
                                             <div className="debt-person">
                                                 <BalanceAvatar journeyId={journeyId} userId={debt.fromUserId} name={debt.fromUserName} tone="out" />
@@ -390,6 +425,10 @@ function TripBalanceModal({
                                             <div className="debt-payment">
                                                 <strong>{formatMoney(debt.amount, debt.currency)}</strong>
                                                 <span aria-hidden="true">→</span>
+                                                {!offsets && debt.loan > 0 && <small className="loan-balance-breakdown">
+                                                    {t("Expense balance")} {formatMoney(debt.expense / 100, debt.currency)}
+                                                    {" · "}{t("Loan balance")} {formatMoney(debt.loan / 100, debt.currency)}
+                                                </small>}
                                             </div>
                                             <div className="debt-person debt-recipient">
                                                 <BalanceAvatar journeyId={journeyId} userId={debt.toUserId} name={debt.toUserName} tone="in" />
@@ -399,21 +438,23 @@ function TripBalanceModal({
                                                 payer: debt.fromUserName, recipient: debt.toUserName, member: debt.pathNames[1],
                                             })}</p>}
                                             <div className="settlement-debt-actions">
-                                                {currentUserId === debt.fromUserId && getAvailableDebtAmount(debt) > 0 && (
+                                                {expenseDebt && currentUserId === debt.fromUserId && getAvailableDebtAmount(expenseDebt) > 0 && (
                                                     <button
                                                         type="button"
                                                         className="record-payment-button"
-                                                        onClick={() => beginRecord(debt)}
-                                                    >{t("Record payment")}</button>
+                                                        onClick={() => beginRecord(expenseDebt)}
+                                                    >{t(debt.loan ? "Record expense payment" : "Record payment")}</button>
                                                 )}
-                                                <button
+                                                {expenseDebt && <button
                                                     type="button"
                                                     className="balance-details-button"
-                                                    onClick={() => showBalanceDetails(debt)}
-                                                >{t("View details")} <FiArrowRight aria-hidden="true" /></button>
+                                                    onClick={() => showBalanceDetails(expenseDebt)}
+                                                >{t(debt.loan ? "Expense details" : "View details")} <FiArrowRight aria-hidden="true" /></button>}
+                                                {debt.loan > 0 && <button type="button" className="balance-details-button"
+                                                    onClick={() => { setAction(null); setCurrencyFilter(""); setActiveTab("loans"); }}>{t("View loans")} <FiArrowRight aria-hidden="true" /></button>}
                                             </div>
-                                        </article>
-                                    ))}
+                                        </article>;
+                                    })}
                                 </div>
                             )}
                         </>
@@ -421,7 +462,10 @@ function TripBalanceModal({
                         historyLoading ? <div className="balance-message">{t("Loading activity…")}</div>
                             : historyError ? <div className="balance-message balance-error">{historyError}</div>
                                 : <PersonBalance journeyId={journeyId} journeyName={journeyName} participants={participants} transactions={transactions}
-                                    settlements={settlements} currentUserId={currentUserId} onTransaction={onTransaction} reportTarget={reportTarget} />
+                                    settlements={settlements} currentUserId={currentUserId} onTransaction={onTransaction}
+                                    reportTarget={reportTarget} loans={loans} onLoans={() => {
+                                        setCurrencyFilter(""); setActiveTab("loans");
+                                    }} />
                     ) : (
                         <div className="payment-history-panel">
                             <div className="payment-history-heading">

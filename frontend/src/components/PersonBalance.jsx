@@ -1,3 +1,4 @@
+import { loanReportSection } from "../utils/loanReport";
 import { getLocale, t } from "../i18n/language";
 import { FiArrowDownLeft, FiArrowLeft, FiArrowRight, FiArrowUpRight, FiCheckCircle, FiCornerUpLeft, FiFileText } from "react-icons/fi";
 import BalanceAvatar from "./BalanceAvatar";
@@ -180,7 +181,7 @@ function reportBalance(cents, currency, text) {
     };
 }
 
-export default function PersonBalance({ journeyId, journeyName, participants, transactions, settlements, currentUserId, onTransaction, reportTarget }) {
+export default function PersonBalance({ journeyId, journeyName, participants, transactions, settlements, currentUserId, onTransaction, reportTarget, loans = [], onLoans }) {
     const [selectedPerson, setSelectedPerson] = useState(null);
     const [selectedPair, setSelectedPair] = useState(null);
     const [currencyFilter, setCurrencyFilter] = useState("");
@@ -191,7 +192,8 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
     const names = new Map(participants.map(({ userId, firstName, lastName, email }) => [
         userId, [firstName, lastName].filter(Boolean).join(" ") || email,
     ]));
-    const currencies = [...new Set(activity.map((entry) => entry.currency))].sort();
+    const personLoans = loans.filter((loan) => loan.lender.id === personId || loan.borrower.id === personId);
+    const currencies = [...new Set([...activity, ...personLoans].map((entry) => entry.currency))].sort();
     const groups = new Map();
     for (const entry of activity) {
         if (currencyFilter && entry.currency !== currencyFilter) continue;
@@ -205,6 +207,10 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
     }
 
     const detail = groups.get(selectedPair);
+    const loanReport = loanReportSection(personLoans.filter((loan) =>
+        (!currencyFilter || loan.currency === currencyFilter)
+        && (!detail || (detail.currency === loan.currency
+            && (loan.lender.id === detail.otherId || loan.borrower.id === detail.otherId)))));
     const personName = names.get(personId) || t("Person");
     const otherName = (group) => names.get(group.otherId) || t("Former participant");
     const balanceText = (group) => (cents, currency, styled = false) => {
@@ -259,8 +265,10 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
                     </label>
                 </div>
                 <p>{t("Direct balances with {person}, before group simplification.", { person: personName })}</p>
+                {loanReport.rows.length > 0 && <button type="button" onClick={onLoans}>{t("View loans")}</button>}
             </>}
             <BalanceReport headerTarget={reportTarget} key={selectedPair ?? "all"} journeyName={journeyName} title={reportTitle}
+                sections={loanReport.rows.length ? [loanReport] : []}
                 headers={detail ? ["Date", "Activity", "Payment details", "Balance after activity"].map((label) => t(label))
                     : ["Person", "Advances", "Repayments", "Direct balance"].map((label) => t(label))}
                 rows={detail ? detail.entries.map((entry) => [

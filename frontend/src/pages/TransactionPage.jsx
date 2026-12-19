@@ -259,6 +259,7 @@ function TransactionPage() {
     const [balanceInitialTab, setBalanceInitialTab] = useState(
         location.state?.balanceTab || "balance"
     );
+    const [focusLoanId, setFocusLoanId] = useState(location.state?.focusLoanId ?? null);
     const [focusPaymentId, setFocusPaymentId] = useState(location.state?.focusPaymentId ?? null);
     const [notificationActions, setNotificationActions] = useState([]);
     const tripActionCount = notificationActions.filter(
@@ -267,6 +268,7 @@ function TransactionPage() {
     useEffect(() => {
         if (!location.state?.openBalanceModal) return;
         setFocusPaymentId(location.state.focusPaymentId ?? null);
+        setFocusLoanId(location.state.focusLoanId ?? null);
         setBalanceInitialTab(location.state.balanceTab || "balance");
         setIsBalanceModalOpen(true);
     }, [location.key, location.state]);
@@ -1187,11 +1189,13 @@ function TransactionPage() {
             />}
 
             {isBalanceModalOpen && <TripBalanceModal
-                key={`${balanceInitialTab}-${focusPaymentId ?? ""}`}
+                key={`${balanceInitialTab}-${focusPaymentId ?? focusLoanId ?? ""}`}
                 journeyName={journeyName}
                 journeyId={journeyId}
+                defaultCurrency={currency}
                 initialTab={balanceInitialTab}
                 focusPaymentId={focusPaymentId}
+                focusLoanId={focusLoanId}
                 onClose={() => {
                     setIsBalanceModalOpen(false);
                     setBalanceInitialTab("balance");

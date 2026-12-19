@@ -1,0 +1,154 @@
+.balance-tabs {
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+
+.balance-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.journey-loans {
+    display: grid;
+    gap: 12px;
+}
+
+.loan-heading,
+.loan-card summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.loan-heading {
+    flex-wrap: wrap;
+}
+
+.loan-heading h3,
+.loan-heading p,
+.loan-form h4 {
+    margin: 0;
+}
+
+.loan-heading p,
+.loan-activity,
+.loan-card small {
+    color: #526779;
+}
+
+.loan-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.journey-loans button {
+    border: 1px solid #cadbe6;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: #f5f9fd;
+    color: #15557d;
+    font: inherit;
+}
+
+.journey-loans button:disabled {
+    opacity: .55;
+}
+
+.loan-form,
+.loan-card {
+    border: 1px solid #dbe5ed;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.loan-form,
+.loan-card-content {
+    padding: 14px;
+}
+
+.loan-form fieldset {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    padding: 0;
+    margin: 12px 0;
+    border: 0;
+}
+
+.loan-form label {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+}
+
+.loan-form input,
+.loan-form select,
+.loan-form textarea {
+    min-width: 0;
+    border: 1px solid #cadbe6;
+    border-radius: 8px;
+    padding: 8px;
+    font: inherit;
+}
+
+.loan-card summary {
+    cursor: pointer;
+    padding: 12px;
+}
+
+.loan-card summary small,
+.loan-card summary span:last-child strong {
+    display: block;
+}
+
+.loan-card summary span:last-child {
+    text-align: right;
+}
+
+.loan-card summary span:first-child strong {
+    overflow-wrap: anywhere;
+}
+
+.loan-card summary span:last-child strong {
+    color: #0047ff;
+}
+
+.loan-card-content,
+.loan-repayment {
+    border-top: 1px solid #e2e8f0;
+}
+
+.loan-repayment {
+    padding: 8px 0;
+}
+
+.loan-activity {
+    margin: 6px 0 12px;
+    padding-inline-start: 18px;
+    overflow-wrap: anywhere;
+}
+
+.loan-status {
+    display: inline-block;
+    border-radius: 6px;
+    padding: 3px 7px;
+    background: #edf4fa;
+}
+
+.loan-status.status-confirmed { background: #e6f5ed; color: #175b44; }
+.loan-status.status-pending { background: #fff3d9; color: #704a18; }
+.loan-status.status-rejected { background: #fcece8; color: #8c3632; }
+
+.loan-balance-breakdown {
+    display: block;
+    color: #526779;
+    font-size: .85em;
+}
+
+@media (max-width: 768px) {
+    .balance-tabs.balance-tabs button {
+        flex: 0 0 auto;
+    }
+}

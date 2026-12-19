@@ -24,11 +24,12 @@ public class AppNotificationController {
     private final JourneyShareRepository shares;
     private final JourneySettlementRepository settlements;
     private final UserRepository users;
+    private final JourneyLoanRepository loans;
 
     public record Item(Long notificationId, Long journeyId, String journeyName,
                        String actor, Long paymentId, BigDecimal amount,
                        Currency currency, boolean read, String kind,
-                       Long transactionId, String message, TransactionType transactionType) {}
+                       Long transactionId, String message, TransactionType transactionType, Long loanId, Long loanEntryId, boolean repayment) {}
     public record Inbox(int newCount, List<Item> actions, List<Item> updates) {}
 
     @GetMapping
@@ -52,6 +53,13 @@ public class AppNotificationController {
                 .filter(event -> event.getKind().startsWith("PAYMENT_"))
                 .map(AppNotification::getSourceId).distinct().toList();
         settlements.findAllById(outcomeIds).forEach(payment -> outcomes.put(payment.getId(), payment));
+        Map<Long, AppNotification> loanRequests = new HashMap<>();
+        Map<Long, JourneyLoanEntry> loanOutcomes = new HashMap<>();
+        List<Long> loanOutcomeIds = events.stream()
+                .filter(event -> accessible.containsKey(event.getJourneyId()))
+                .filter(event -> "LOAN_CONFIRMED".equals(event.getKind()) || "LOAN_REJECTED".equals(event.getKind()))
+                .map(AppNotification::getSourceId).distinct().toList();
+        loans.findAllById(loanOutcomeIds).forEach(entry -> loanOutcomes.put(entry.getId(), entry));
         List<Item> updates = new ArrayList<>();
         int newCount = 0;
         for (AppNotification event : events) {
@@ -59,10 +67,19 @@ public class AppNotificationController {
             if (journey == null) continue;
             if ("PAYMENT".equals(event.getKind())) {
                 paymentEvents.put(event.getSourceId(), event);
+            } else if ("LOAN_PENDING".equals(event.getKind())) {
+                loanRequests.put(event.getSourceId(), event);
+            } else if ("LOAN_CONFIRMED".equals(event.getKind()) || "LOAN_REJECTED".equals(event.getKind())) {
+                JourneyLoanEntry entry = loanOutcomes.get(event.getSourceId());
+                if (entry == null || !journey.getId().equals(entry.getJourney().getId())
+                        || !user.getId().equals(entry.getCreatedBy().getId())
+                        || entry.getRespondedBy() == null) continue;
+                updates.add(loanItem(event, journey, entry, entry.getRespondedBy()));
+                if (!event.isSeen()) newCount++;
             } else if ("SHARE".equals(event.getKind())
                     && event.getSourceId().equals(shareIds.get(journey.getId()))) {
                 updates.add(new Item(event.getId(), journey.getId(), journey.getJourneyName(),
-                        name(journey.getUser()), null, null, null, event.isOpened(), event.getKind(), null, event.getMessage(), null));
+                        name(journey.getUser()), null, null, null, event.isOpened(), event.getKind(), null, event.getMessage(), null, null, null, false));
                 if (!event.isSeen()) newCount++;
             } else if (event.getKind().startsWith("PAYMENT_")) {
                 JourneySettlement payment = outcomes.get(event.getSourceId());
@@ -71,12 +88,12 @@ public class AppNotificationController {
                         ? payment.getFromUser() : payment.getToUser();
                 updates.add(new Item(event.getId(), journey.getId(), journey.getJourneyName(),
                         name(actor), payment.getId(), payment.getAmount(), payment.getCurrency(),
-                        event.isOpened(), event.getKind(), null, null, null));
+                        event.isOpened(), event.getKind(), null, null, null, null, null, false));
                 if (!event.isSeen()) newCount++;
             } else if (event.getKind().startsWith("TRANSACTION_") || event.getKind().startsWith("SHARE_")) {
                 updates.add(new Item(event.getId(), journey.getId(), journey.getJourneyName(),
                         null, null, null, null, event.isOpened(), event.getKind(),
-                        event.getTransactionId(), event.getMessage(), event.getTransactionType()));
+                        event.getTransactionId(), event.getMessage(), event.getTransactionType(), null, null, false));
                 if (!event.isSeen()) newCount++;
             }
         }
@@ -87,10 +104,25 @@ public class AppNotificationController {
             AppNotification event = paymentEvents.get(payment.getId());
             actions.add(new Item(event == null ? null : event.getId(), journey.getId(), journey.getJourneyName(),
                     name(payment.getFromUser()), payment.getId(), payment.getAmount(), payment.getCurrency(),
-                    event == null || event.isOpened(), "PAYMENT", null, null, null));
+                    event == null || event.isOpened(), "PAYMENT", null, null, null, null, null, false));
+            if (event != null && !event.isSeen()) newCount++;
+        }
+        for (JourneyLoanEntry entry : loans.findPendingForRecipient(user.getId())) {
+            Journey journey = accessible.get(entry.getJourney().getId());
+            if (journey == null) continue;
+            AppNotification event = loanRequests.get(entry.getId());
+            actions.add(loanItem(event, journey, entry, entry.getCreatedBy()));
             if (event != null && !event.isSeen()) newCount++;
         }
         return new Inbox(newCount, actions, updates);
+    }
+
+    private static Item loanItem(AppNotification event, Journey journey, JourneyLoanEntry entry, User actor) {
+        boolean repayment = entry.getLoan() != null;
+        return new Item(event == null ? null : event.getId(), journey.getId(), journey.getJourneyName(),
+                name(actor), null, entry.getAmount(), entry.getCurrency(), event == null || event.isOpened(),
+                "LOAN_" + entry.getStatus().name(), null, null, null,
+                repayment ? entry.getLoan().getId() : entry.getId(), entry.getId(), repayment);
     }
 
     @PostMapping("/seen")
