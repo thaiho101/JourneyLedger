@@ -1,6 +1,6 @@
 import { syncAccountLanguage, t } from "../i18n/language";
 import LanguagePicker from "../components/LanguagePicker";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { login } from "../services/authService";
 import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
@@ -22,27 +22,36 @@ function LoginPage() {
     const navigate = useNavigate();
     const [showPassword, setShowPassword] = useState(false);
 
+    const [isSigningIn, setIsSigningIn] = useState(false);
+    const [loginError, setLoginError] = useState("");
+    const loginInFlight = useRef(false);
+
     async function handleLogin(event) {
+        event.preventDefault();
+        if (loginInFlight.current) return;
+
+        loginInFlight.current = true;
+        setIsSigningIn(true);
+        setLoginError("");
         try {
-            event.preventDefault();
-
             const data = await login(email, password);
+            if (!data?.token) throw new Error("Missing login token");
 
-
-
-            if (data.token) {
-                localStorage.setItem('authToken', data.token);
-                await syncAccountLanguage().catch(() => {});
-                localStorage.setItem('firstName', data.firstName);
-                localStorage.setItem('lastName', data.lastName);
-                console.log("Token saved");
-                navigate("/journeys");
-            }
+            localStorage.setItem("authToken", data.token);
+            localStorage.setItem("firstName", data.firstName);
+            localStorage.setItem("lastName", data.lastName);
+            void syncAccountLanguage().catch(() => {});
+            navigate("/journeys");
         } catch (error) {
-            console.log(error);
-            alert(t("Your email or password is not correct! Please try again."))
+            const message = error.name === "TimeoutError"
+                ? "Sign-in timed out. Please try again."
+                : error.status === 401
+                    ? "Your email or password is not correct! Please try again."
+                    : "Unable to complete the request. Please try again.";
+            setLoginError(message);
+            loginInFlight.current = false;
+            setIsSigningIn(false);
         }
-
     }
 
     return (
@@ -86,7 +95,19 @@ function LoginPage() {
                     </div>
 
                     <div className="auth-login-language"><LanguagePicker /></div>
-                    <button className="btn-primary auth-submit" type='submit'>{t("Login")}</button>
+                    {loginError && <p className="login-error" role="alert">{t(loginError)}</p>}
+                    <button
+                        className="btn-primary auth-submit login-submit"
+                        type="submit"
+                        disabled={isSigningIn}
+                        aria-busy={isSigningIn}
+                    >
+                        {isSigningIn && <span className="login-spinner" aria-hidden="true" />}
+                        {t(isSigningIn ? "Signing in…" : "Login")}
+                    </button>
+                    <span className="login-status" role="status">
+                        {isSigningIn ? t("Signing in…") : ""}
+                    </span>
                 </form>
                 
                 <div className="auth-footer">

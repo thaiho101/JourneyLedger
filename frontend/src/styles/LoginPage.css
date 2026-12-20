@@ -7,3 +7,51 @@
     background: rgba(255, 255, 255, 0);
     transition: backdrop-filter .5s, transform .5s;
 }
+
+.login-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    line-height: 1.25;
+}
+
+.login-submit:disabled {
+    background: linear-gradient(to right, #3d6598, #39708c);
+    cursor: wait;
+}
+
+.login-spinner {
+    box-sizing: border-box;
+    width: 1em;
+    height: 1em;
+    flex: none;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    animation: login-spin .75s linear infinite;
+}
+
+.login-error {
+    color: #9b2929;
+    margin: 12px 0 0;
+}
+
+.login-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@keyframes login-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-spinner {
+        animation: none;
+    }
+}
