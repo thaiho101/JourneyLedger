@@ -5,7 +5,8 @@ import { AvatarContext } from "./avatarContext";
 import AccountAvatar from "./AccountAvatar";
 import { useNavigate, useLocation } from "react-router-dom";
 import "../styles/Layout.css";
-import { MdOutlineTravelExplore, MdOutlineSettings, MdLogout } from "react-icons/md";
+import { MdLogout } from "react-icons/md";
+import { LuLuggage, LuSettings } from "react-icons/lu";
 import { IoIosLogOut } from "react-icons/io";
 import { FaArrowLeft } from "react-icons/fa6";
 import NotificationBell from "./NotificationBell";
@@ -121,18 +122,18 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, mobileT
             </main>
 
             <nav className="mobile-nav" aria-label={t("Navigation")}>
-                <button type="button" onClick={() => navigate("/journeys")}
+                <button type="button" onClick={() => navigate("/journeys")} aria-label={t("Journeys")}
                     className={isJourneyActive ? "active-nav" : ""} aria-current={isJourneyActive ? "page" : undefined}>
-                    <MdOutlineTravelExplore size={24} aria-hidden="true" />{t("Journeys")}
+                    <LuLuggage size={24} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => navigate("/settings")}
+                <button type="button" onClick={() => navigate("/settings")} aria-label={t("Settings")}
                     className={isSettingsPageActive ? "active-nav" : ""} aria-current={isSettingsPageActive ? "page" : undefined}>
-                    <MdOutlineSettings size={24} aria-hidden="true" />{t("Settings")}
+                    <LuSettings size={24} aria-hidden="true" />
                 </button>
                 <div className="mobile-notification-slot" ref={setNotificationDock} />
-                <button type="button" onClick={() => navigate("/account")}
+                <button type="button" onClick={() => navigate("/account")} aria-label={t("User")}
                     className={isPersonalAccountActive ? "active-nav" : ""} aria-current={isPersonalAccountActive ? "page" : undefined}>
-                    <AccountAvatar name={accountName} source={source} className="account-avatar mobile-account-avatar" />{t("User")}
+                    <AccountAvatar name={accountName} source={source} className="account-avatar mobile-account-avatar" />
                 </button>
             </nav>
 

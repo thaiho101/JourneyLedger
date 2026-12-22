@@ -6,6 +6,7 @@ export async function login(email, password) {
         `${API_BASE_URL}/api/auth/login`,
         {
             method: "POST",
+            signal: AbortSignal.timeout(15_000),
             headers: {
                 "Content-Type": "application/json"
             },
@@ -17,8 +18,7 @@ export async function login(email, password) {
     );
 
     if (!response.ok) {
-        console.log("Login failed:", response.status);
-        throw new Error(response.status.toString()); 
+        throw Object.assign(new Error("Sign-in failed"), { status: response.status });
     }
 
     return response.json();

@@ -70,9 +70,18 @@
     body:has(.notification-panel[data-mobile][open], .journey-analysis[open]) { overflow: hidden; }
     .topbar .notification-trigger { display: none; }
     .notification-dock-icon { position: relative; display: flex; }
-    .notification-dock-icon > span { position: absolute; top: -5px; line-height: 1; }
-    .notification-dock-icon .notification-new-count { left: calc(100% - 4px); }
-    .notification-dock-icon .notification-action-count { right: calc(100% - 4px); }
+    .notification-dock-icon .notification-new-count {
+        position: absolute;
+        inset: -6px auto auto calc(100% - 5px);
+        box-sizing: border-box;
+        min-width: 18px;
+        padding: 2px 4px;
+        border: 1px solid #fff;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        text-align: center;
+    }
 
     body:has(.notification-panel[data-mobile][open]) .app-layout > :is(.sidebar, .main-area) {
         visibility: hidden;

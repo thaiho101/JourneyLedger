@@ -3,7 +3,8 @@ import { formatMoney } from "../utils/money";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FiBell, FiCheck, FiDollarSign, FiEdit2, FiFileText, FiInbox, FiTrash2, FiUserPlus, FiX } from "react-icons/fi";
+import { FiBell, FiCheck, FiDollarSign, FiEdit2, FiFileText, FiTrash2, FiUserPlus, FiX } from "react-icons/fi";
+import { LuBell } from "react-icons/lu";
 import { API_BASE_URL } from "../config";
 import "../styles/NotificationBell.css";
 
@@ -173,6 +174,8 @@ export default function NotificationBell({ onActions, dock }) {
     const actions = inbox?.actions ?? [];
     const updates = inbox?.updates ?? [];
     const newCount = inbox?.newCount ?? 0;
+    const unreadCount = actions.filter((item) => !item.read).length
+        + updates.filter((item) => !item.read).length;
 
     async function follow(item) {
         try {
@@ -258,13 +261,13 @@ export default function NotificationBell({ onActions, dock }) {
                 {badges()}
             </button>
             {dock && createPortal(
-                <button type="button" className="notification-dock-trigger" aria-label={triggerLabel}
+                <button type="button" className="notification-dock-trigger"
+                    aria-label={`${t("Notifications")} · ${t("Unread notifications: {count}", { count: unreadCount })}`}
                     aria-haspopup="dialog" onClick={openNotifications}>
-                    <span className="notification-dock-icon">
-                        <FiInbox size={24} aria-hidden="true" />
-                        {badges()}
+                    <span className="notification-dock-icon" aria-hidden="true">
+                        <LuBell size={24} />
+                        {unreadCount > 0 && <span className="notification-new-count">{unreadCount}</span>}
                     </span>
-                    {t("Notifications")}
                 </button>, dock)}
             {createPortal(<dialog ref={dialog} className="notification-panel" aria-label={t("Notifications")}
                 onClick={(event) => {

@@ -1,4 +1,5 @@
 export default {
+    "Unread notifications: {count}": "{count} thông báo chưa đọc",
     " requested confirmation of a repayment of ": " yêu cầu xác nhận khoản trả nợ ",
     " confirmed your repayment of ": " đã xác nhận khoản trả nợ ",
     " rejected your repayment of ": " đã từ chối khoản trả nợ ",
@@ -146,6 +147,8 @@ export default {
     "Journey Ledger Logo": "Logo Journey Ledger",
     "WELCOME BACK!": "CHÀO MỪNG BẠN TRỞ LẠI!",
     "Login": "Đăng nhập",
+    "Signing in…": "Đang đăng nhập…",
+    "Sign-in timed out. Please try again.": "Đăng nhập quá thời gian chờ. Vui lòng thử lại.",
     "Email address": "Địa chỉ email",
     "Enter email": "Nhập email",
     "Password": "Mật khẩu",
