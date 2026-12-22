@@ -361,8 +361,8 @@
     }
 
     .mobile-nav {
-        --dock-active-surface: #dceeff;
-        --dock-active-highlight: none;
+        --dock-active-surface: #eaf1f7;
+        --dock-active-highlight: inset 0 0 0 1px #ffffffd9;
         position: fixed;
         inset: auto 0 env(safe-area-inset-bottom) 0;
         z-index: 999;
@@ -381,8 +381,8 @@
 
     @supports ((backdrop-filter: blur(6px)) or (-webkit-backdrop-filter: blur(6px))) {
         .mobile-nav {
-            --dock-active-surface: linear-gradient(160deg, #effaffb3, #8acaff38 80%);
-            --dock-active-highlight: inset 0 1px 1px #ffffffc7, inset 0 -1px 2px #3175a530;
+            --dock-active-surface: linear-gradient(160deg, #ffffff8c, #ffffff30 80%);
+            --dock-active-highlight: inset 0 0 0 1px #ffffff99, inset 0 1px 2px #ffffffc7;
             background:
                 radial-gradient(ellipse at 16% 0%, #ffffff82, transparent 48%),
                 linear-gradient(165deg, #ecf9ff48 5%, #e3f2ff18 50%, #aad4f747);
@@ -400,11 +400,11 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        flex-direction: column;
-        gap: 4px;
+        box-sizing: border-box;
         width: 100%;
         height: 100%;
         min-height: 54px;
+        margin: 0;
         padding: 4px 2px;
         color: inherit;
         background: transparent;
