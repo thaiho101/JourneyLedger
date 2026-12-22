@@ -101,7 +101,7 @@
 }
 
 .mobile-account-avatar {
-    --avatar-size: 24px;
+    --avatar-size: 28px;
 }
 
 .sidebar-user {
@@ -371,18 +371,18 @@
         width: min(440px, calc(100% - 24px));
         box-sizing: border-box;
         margin-inline: auto;
-        padding: 5px;
+        padding: 3px;
         color: #173e5a;
         background: #f5faff;
         border: 1px solid #d2e5f5;
-        border-radius: 28px;
+        border-radius: 23px;
         box-shadow: 0 5px 18px #173e5a28;
     }
 
     @supports ((backdrop-filter: blur(6px)) or (-webkit-backdrop-filter: blur(6px))) {
         .mobile-nav {
-            --dock-active-surface: linear-gradient(160deg, #ffffff8c, #ffffff30 80%);
-            --dock-active-highlight: inset 0 0 0 1px #ffffff99, inset 0 1px 2px #ffffffc7;
+            --dock-active-surface: linear-gradient(160deg, #00e5ff3d, #8b8b8b24 80%);
+            --dock-active-highlight: inset 0 0 0 1px #2d2d2d0d, inset 7px 3px 5px #3130303d;
             background:
                 radial-gradient(ellipse at 16% 0%, #ffffff82, transparent 48%),
                 linear-gradient(165deg, #ecf9ff48 5%, #e3f2ff18 50%, #aad4f747);
@@ -403,13 +403,13 @@
         box-sizing: border-box;
         width: 100%;
         height: 100%;
-        min-height: 54px;
+        min-height: 44px;
         margin: 0;
         padding: 4px 2px;
         color: inherit;
         background: transparent;
         border: none;
-        border-radius: 22px;
+        border-radius: 19px;
         cursor: pointer;
         font-size: 12px;
         line-height: 1.15;
@@ -417,7 +417,7 @@
     }
 
     .mobile-nav button.active-nav {
-        color: #1058a0;
+        color: #02acef;
         background: var(--dock-active-surface);
         box-shadow: var(--dock-active-highlight);
         font-weight: 700;
