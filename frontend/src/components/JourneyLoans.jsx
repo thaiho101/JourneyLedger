@@ -22,8 +22,9 @@ function ConfirmableEntry({ entry, viewerId, disabled, onDecision }) {
     </>;
 }
 
-export default function JourneyLoans({ journeyId, participants, defaultCurrency, loanState, focusLoanId }) {
+export default function JourneyLoans({ journeyId, participants, defaultCurrency, loanState, focusLoanId, visibleLoans }) {
     const { book, error: loadError, refresh } = loanState;
+    const loans = book && (visibleLoans ?? book.loans);
     const [form, setForm] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -147,8 +148,8 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
                 <button disabled={busy} type="button" onClick={() => setForm(null)}>{t("Cancel")}</button>
             </div>
         </form>}
-        {book?.loans.length === 0 && <p>{t("No loans recorded.")}</p>}
-        {book?.loans.map((loan) => <details className="loan-card" key={loan.principal.id}
+        {loans?.length === 0 && <p>{t("No loans recorded.")}</p>}
+        {loans?.map((loan) => <details className="loan-card" key={loan.principal.id}
             ref={loan.principal.id === focusLoanId ? focusedCard : null}>
             <summary>
                 <span><strong>{relationship(loan)}</strong><small>{t(loan.remaining === 0 ? "Paid in full" : loan.principal.status)}</small></span>

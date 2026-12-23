@@ -90,13 +90,6 @@
     height: min(820px, calc(100dvh - 48px));
 }
 
-.settlement-balance-modal.balance-details-open .settlement-modal-body {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
-}
-
 .balance-tabs {
     display: flex;
     gap: 8px;
@@ -164,9 +157,8 @@
 }
 
 .balance-details-panel {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
+    flex: 1;
+    min-height: 0;
     box-sizing: border-box;
     padding: 24px 28px 32px;
     overflow-y: auto;
