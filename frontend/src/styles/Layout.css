@@ -200,6 +200,7 @@
 
 .topbar .header-back-btn,
 .topbar .header-logout,
+.topbar .journey-search-toggle,
 .topbar .notification-trigger,
 .topbar .balance-trigger-button,
 .app-layout .create-journey-bttn {
@@ -215,6 +216,7 @@
 @media (hover: hover) {
     .topbar .header-back-btn:hover,
     .topbar .header-logout:hover,
+    .topbar .journey-search-toggle:hover,
     .topbar .notification-trigger:hover,
     .topbar .balance-trigger-button:hover,
     .app-layout .create-journey-bttn:hover {
