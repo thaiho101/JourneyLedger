@@ -274,6 +274,40 @@ class JourneyBalanceServiceTest {
     }
 
     @Test
+    void directBalanceDetailsIncludeOnlyActivityAppliedToTheSelectedPair() {
+        Transaction selected = createTransaction(owner, "60.00", TransactionType.EXPENSE, SplitType.EXACT);
+        selected.setId(71L);
+        selected.setTransactionDate(LocalDateTime.of(2026, 12, 22, 18, 0));
+        addSplit(selected, user2, "60.00");
+
+        Transaction treatedMeal = createTransaction(user3, "30.00", TransactionType.EXPENSE, SplitType.TREAT);
+        treatedMeal.setId(72L);
+        treatedMeal.setTransactionDate(LocalDateTime.of(2026, 12, 22, 20, 0));
+        addSplit(treatedMeal, user2, "30.00");
+
+        JourneySettlement unrelated = createSettlement(user2, user3, "4.00", SettlementStatus.CONFIRMED);
+        unrelated.setId(73L);
+        JourneySettlement offset = createSettlement(user2, user3, "5.00", SettlementStatus.CONFIRMED);
+        offset.setId(74L);
+        offset.setDebtPath(List.of(user2.getId(), owner.getId(), user3.getId()));
+        prepareData(List.of(selected, treatedMeal), List.of(unrelated, offset));
+
+        var details = journeyBalanceService.getJourneyBalanceDetails(
+                10L, user2.getId(), owner.getId(), Currency.USD, authentication, true);
+
+        assertEquals(new BigDecimal("55.00"), details.getOutstandingAmount());
+        assertEquals(List.of(71L), details.getTransactions().stream().map(item -> item.getTransactionId()).toList());
+        assertEquals(List.of(74L), details.getConfirmedPayments().stream().map(item -> item.getPaymentId()).toList());
+
+        var mealPair = journeyBalanceService.getJourneyBalanceDetails(
+                10L, user2.getId(), user3.getId(), Currency.USD, authentication, true);
+
+        assertEquals(new BigDecimal("26.00"), mealPair.getOutstandingAmount());
+        assertEquals(List.of(72L), mealPair.getTransactions().stream().map(item -> item.getTransactionId()).toList());
+        assertEquals(List.of(73L), mealPair.getConfirmedPayments().stream().map(item -> item.getPaymentId()).toList());
+    }
+
+    @Test
     void getJourneyCardSummary_shouldReturnPersonalBalanceAndPendingActionCount() {
         Transaction transaction = createTransaction(
                 owner, "60.00", TransactionType.EXPENSE, SplitType.EQUAL

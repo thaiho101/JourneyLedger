@@ -416,3 +416,48 @@
     background: transparent;
     font: inherit;
 }
+
+.journey-search-toggle {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .journey-page-heading {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .journey-search-toggle {
+        display: inline-grid;
+        place-items: center;
+        flex: 0 0 38px;
+        width: 30px;
+        height: 27px;
+        padding: 0;
+        margin: 0;
+        border: .5px solid #00000045;
+        border-radius: 10px;
+        background-color: transparent;
+        -webkit-tap-highlight-color: transparent;
+        color: #17476b;
+        font-size: 17px;
+    }
+
+    .journey-search-toggle:is(:hover, :active, :focus, [aria-expanded="true"]) {
+        background-color: transparent;
+    }
+
+    .journey-name-search[data-open="false"] {
+        display: none;
+    }
+
+    .journey-name-search {
+        box-sizing: border-box;
+        width: 100%;
+    }
+
+    .journey-name-search input {
+        font-size: 16px;
+    }
+}

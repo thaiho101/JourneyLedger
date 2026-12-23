@@ -174,8 +174,6 @@ export default function NotificationBell({ onActions, dock }) {
     const actions = inbox?.actions ?? [];
     const updates = inbox?.updates ?? [];
     const newCount = inbox?.newCount ?? 0;
-    const unreadCount = actions.filter((item) => !item.read).length
-        + updates.filter((item) => !item.read).length;
 
     async function follow(item) {
         try {
@@ -262,11 +260,11 @@ export default function NotificationBell({ onActions, dock }) {
             </button>
             {dock && createPortal(
                 <button type="button" className="notification-dock-trigger"
-                    aria-label={`${t("Notifications")} · ${t("Unread notifications: {count}", { count: unreadCount })}`}
+                    aria-label={`${t("Notifications")} · ${t("New notifications")}: ${newCount}`}
                     aria-haspopup="dialog" onClick={openNotifications}>
                     <span className="notification-dock-icon" aria-hidden="true">
                         <LuBell size={24} />
-                        {unreadCount > 0 && <span className="notification-new-count">{unreadCount}</span>}
+                        {newCount > 0 && <span className="notification-new-count">{newCount > 99 ? "99+" : newCount}</span>}
                     </span>
                 </button>, dock)}
             {createPortal(<dialog ref={dialog} className="notification-panel" aria-label={t("Notifications")}

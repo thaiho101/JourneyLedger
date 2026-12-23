@@ -288,8 +288,7 @@ public class JourneyBalanceService {
                 .filter(settlement -> settlement.getCurrency() == currency)
                 .filter(settlement -> settlement.getStatus() == null
                         || settlement.getStatus() == SettlementStatus.CONFIRMED)
-                .filter(settlement -> involvesEitherUser(settlement, fromUserId, toUserId)
-                        || settlement.getDebtPath().contains(fromUserId) || settlement.getDebtPath().contains(toUserId))
+                .filter(settlement -> paymentAffectsPair(settlement, fromUserId, toUserId))
                 .sorted(Comparator.comparing(
                         JourneySettlement::getSettledAt,
                         Comparator.nullsLast(Comparator.reverseOrder())
@@ -305,36 +304,25 @@ public class JourneyBalanceService {
     }
 
     private boolean affectsSelectedBalance(
-            Transaction transaction,
-            Long fromUserId,
-            Long toUserId,
-            Currency currency
+            Transaction transaction, Long fromUserId, Long toUserId, Currency currency
     ) {
-        if (transaction.getType() != TransactionType.EXPENSE
-                || transaction.getCurrency() != currency
-                || transaction.getSplitType() == null
-                || !transaction.getSplitType().hasShares()
-                || transaction.getSplits().isEmpty()) {
-            return false;
-        }
-        if (transaction.getPaidBy() != null && isSelectedUser(transaction.getPaidBy().getId(), fromUserId, toUserId)) {
-            return true;
-        }
-        return transaction.getSplits().stream().anyMatch(split ->
-                isSelectedUser(split.getUser().getId(), fromUserId, toUserId));
+        if (transaction.getCurrency() != currency) return false;
+        PairDebts transactionDebts = new PairDebts();
+        transactionDebts.include(transaction);
+        var edges = transactionDebts.edges(currency);
+        return edges.containsKey(new PairDebts.Edge(fromUserId, toUserId))
+                || edges.containsKey(new PairDebts.Edge(toUserId, fromUserId));
     }
 
-    private boolean involvesEitherUser(
-            JourneySettlement settlement,
-            Long fromUserId,
-            Long toUserId
-    ) {
-        return isSelectedUser(settlement.getFromUser().getId(), fromUserId, toUserId)
-                || isSelectedUser(settlement.getToUser().getId(), fromUserId, toUserId);
-    }
-
-    private boolean isSelectedUser(Long userId, Long fromUserId, Long toUserId) {
-        return userId.equals(fromUserId) || userId.equals(toUserId);
+    private boolean paymentAffectsPair(JourneySettlement payment, Long fromUserId, Long toUserId) {
+        List<Long> path = PairDebts.path(payment);
+        for (int i = 1; i < path.size(); i++) {
+            Long from = path.get(i - 1);
+            Long to = path.get(i);
+            if ((from.equals(fromUserId) && to.equals(toUserId))
+                    || (from.equals(toUserId) && to.equals(fromUserId))) return true;
+        }
+        return false;
     }
 
     private BalanceTransactionDetailResponse toTransactionDetail(Transaction transaction) {

@@ -1,6 +1,7 @@
 import { formatMoney } from "../utils/money";
 import { getLocale, t } from "../i18n/language";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
     deleteJourney,
@@ -24,10 +25,10 @@ import {
     FaMoneyBillWave,
     FaPlus,
     FaReceipt,
-    FaSearch,
     FaTrash,
     FaUsers,
 } from "react-icons/fa";
+import { FiSearch, FiX } from "react-icons/fi";
 import { CiCalendarDate } from "react-icons/ci";
 import { FaCartFlatbedSuitcase, FaEllipsisVertical, FaUserGroup } from "react-icons/fa6";
 import { FaPen, FaShareNodes, FaXmark } from "react-icons/fa6";
@@ -99,6 +100,9 @@ function JourneyPage() {
     const [openMenuId, setOpenMenuId] = useState(null);
     const [activeFilter, setActiveFilter] = useState("All");
     const [search, setSearch] = useState("");
+    const [searchOpen, setSearchOpen] = useState(false);
+    const searchInput = useRef(null);
+    const searchToggle = useRef(null);
     const navigate = useNavigate();
 
     const summariesByJourneyId = useMemo(
@@ -391,6 +395,28 @@ function JourneyPage() {
         );
     }
 
+    function toggleSearch() {
+        if (searchOpen) {
+            setSearch("");
+            setSearchOpen(false);
+            searchToggle.current?.focus();
+            return;
+        }
+        flushSync(() => setSearchOpen(true));
+        searchInput.current?.focus();
+    }
+
+    const journeyTitle = (
+        <span className="journey-page-heading">
+            <span>{t("My Journeys")}</span>
+            <button type="button" className="journey-search-toggle" ref={searchToggle}
+                aria-label={t(searchOpen ? "Close journey search" : "Search by journey name")}
+                aria-expanded={searchOpen} aria-controls="journey-name-search" onClick={toggleSearch}>
+                {searchOpen ? <FiX aria-hidden="true" /> : <FiSearch aria-hidden="true" />}
+            </button>
+        </span>
+    );
+
     const newJourneyButton = (
         <button
             type="button"
@@ -401,7 +427,7 @@ function JourneyPage() {
     );
 
     return (
-        <AppLayout title={t("My Journeys")} mobileTitleActions={newJourneyButton}>
+        <AppLayout title={journeyTitle} mobileTitleActions={newJourneyButton}>
             <div className="page-container">
                 <div className="journey-toolbar">
                     {newJourneyButton}
@@ -422,10 +448,17 @@ function JourneyPage() {
                     </div>
                 </div>
 
-                <label className="journey-name-search">
-                    <FaSearch aria-hidden="true" />
-                    <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-                        aria-label={t("Search by journey name")} placeholder={t("Search by journey name")} />
+                <label id="journey-name-search" className="journey-name-search" data-open={searchOpen || Boolean(search)}>
+                    <FiSearch aria-hidden="true" />
+                    <input ref={searchInput} type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+                        aria-label={t("Search by journey name")} placeholder={t("Search by journey name")}
+                        onKeyDown={(event) => {
+                            if (event.key !== "Escape" || !searchToggle.current?.offsetWidth) return;
+                            event.preventDefault();
+                            setSearch("");
+                            setSearchOpen(false);
+                            searchToggle.current.focus();
+                        }} />
                 </label>
 
                 {visibleJourneys.length > 0 ? (

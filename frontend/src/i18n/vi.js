@@ -1,4 +1,5 @@
 export default {
+    "Show all loans": "Xem tất cả khoản vay",
     "Unread notifications: {count}": "{count} thông báo chưa đọc",
     " requested confirmation of a repayment of ": " yêu cầu xác nhận khoản trả nợ ",
     " confirmed your repayment of ": " đã xác nhận khoản trả nợ ",
@@ -77,6 +78,7 @@ export default {
     "Received back": "Đã nhận lại",
     "Net money paid": "Tiền đã bỏ ra ròng",
     "Unassigned expense": "Chưa xác định người chi",
+    "Close journey search": "Đóng tìm kiếm chuyến đi",
     "Search by journey name": "Tìm theo tên chuyến đi",
     "{owner} shared this with you": "{owner} đã chia sẻ với bạn",
     "Newly shared": "Mới",
@@ -103,7 +105,7 @@ export default {
     "Each suggestion is an alternative. One transfer can cover multiple debts. Confirmed payments update the remaining suggestions.": "Mỗi gợi ý là một phương án riêng. Một lần chuyển có thể giảm nhiều khoản nợ. Sau khi xác nhận thanh toán, ứng dụng sẽ tính lại các gợi ý.",
     "{count} suggested options": "{count} phương án",
     "{payer} pays {recipient} on behalf of {member}.": "{payer} chuyển cho {recipient} để trả thay {member}.",
-    "These are related expenses and confirmed payments for the selected members.": "Các khoản chi và thanh toán đã xác nhận liên quan đến hai thành viên này.",
+    "These expenses and confirmed payments affect the balance between these two people.": "Các khoản chi và thanh toán đã xác nhận này ảnh hưởng đến công nợ giữa hai người.",
     "Debt reduced by an offset payment of {amount}": "Công nợ giảm {amount} nhờ thanh toán bù trừ",
 
     "Payment details": "Chi tiết khoản tiền",
@@ -354,7 +356,7 @@ export default {
     "Loading balance details…": "Đang tải chi tiết công nợ…",
     "Related expenses": "Chi phí liên quan",
     "No related split expenses.": "Không có chi phí chia nhóm liên quan.",
-    "Confirmed payments affecting either member": "Khoản thanh toán đã xác nhận liên quan đến hai người",
+    "Confirmed payments affecting this balance": "Các khoản thanh toán đã xác nhận ảnh hưởng đến số dư này",
     "No confirmed payments yet.": "Chưa có khoản thanh toán đã xác nhận.",
     "paid": "đã trả",
     "Confirmed": "Đã xác nhận",

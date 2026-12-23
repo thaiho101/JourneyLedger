@@ -87,20 +87,6 @@
         visibility: hidden;
     }
 
-    body:has(.notification-panel[data-mobile][open]) .mobile-nav button.active-nav {
-        color: inherit;
-        background: transparent;
-        box-shadow: none;
-        font-weight: 600;
-    }
-
-    body:has(.notification-panel[data-mobile][open]) .mobile-nav .notification-dock-trigger {
-        color: #1058a0;
-        background: var(--dock-active-surface);
-        box-shadow: var(--dock-active-highlight);
-        font-weight: 700;
-    }
-
     .notification-panel[data-mobile][open] {
         z-index: 998;
         position: fixed;
