@@ -78,6 +78,7 @@ export default {
     "Received back": "Đã nhận lại",
     "Net money paid": "Tiền đã bỏ ra ròng",
     "Unassigned expense": "Chưa xác định người chi",
+    "Close journey search": "Đóng tìm kiếm chuyến đi",
     "Search by journey name": "Tìm theo tên chuyến đi",
     "{owner} shared this with you": "{owner} đã chia sẻ với bạn",
     "Newly shared": "Mới",
