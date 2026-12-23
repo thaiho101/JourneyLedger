@@ -1,5 +1,5 @@
 import { t } from "../i18n/language";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getAvatar } from "../services/userService";
 import { AvatarContext } from "./avatarContext";
 import AccountAvatar from "./AccountAvatar";
@@ -10,6 +10,7 @@ import { LuLuggage, LuSettings } from "react-icons/lu";
 import { IoIosLogOut } from "react-icons/io";
 import { FaArrowLeft } from "react-icons/fa6";
 import NotificationBell from "./NotificationBell";
+import { MobileDockContext } from "./mobileDockContext";
 
 function AppLayout({ title, children, headerActions, mobileTitleActions, mobileTopActions, onNotificationActions, showBackButton = false }) {
     const navigate = useNavigate();
@@ -19,6 +20,31 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, mobileT
     const isPersonalAccountActive = location.pathname.startsWith("/account");
     const isSettingsPageActive = location.pathname.startsWith("/settings");
     const isTransactionPageActive = location.pathname.includes("/transactions");
+
+    const dockIndex = isSettingsPageActive ? 1 : isPersonalAccountActive ? 3 : 0;
+    const lastDockIndex = useContext(MobileDockContext);
+    const dockIndicator = useRef(null);
+    useLayoutEffect(() => {
+        if (!lastDockIndex || !window.matchMedia("(max-width: 768px)").matches) return;
+        const previous = lastDockIndex.get();
+        lastDockIndex.set(dockIndex);
+        if (previous == null || previous === dockIndex ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        dockIndicator.current?.animate?.([
+            { transform: `translateX(${previous * 100}%)` },
+            { transform: `translateX(${dockIndex * 100}%)` },
+        ], { duration: 300, easing: "cubic-bezier(.2,.75,.2,1)" });
+    }, [dockIndex, lastDockIndex]);
+
+    function navigateFromDock(path) {
+        const notifications = document.querySelector(".notification-panel[data-mobile][open]");
+        if (location.pathname === path) {
+            notifications?.close();
+            return;
+        }
+        if (notifications) lastDockIndex?.set(2);
+        navigate(path);
+    }
 
     const firstName = localStorage.getItem("firstName");
     const lastName = localStorage.getItem("lastName");
@@ -121,17 +147,18 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, mobileT
                 </AvatarContext.Provider>
             </main>
 
-            <nav className="mobile-nav" aria-label={t("Navigation")}>
-                <button type="button" onClick={() => navigate("/journeys")} aria-label={t("Journeys")}
+            <nav className="mobile-nav" aria-label={t("Navigation")} style={{ "--dock-index": dockIndex }}>
+                <span className="mobile-nav-indicator" ref={dockIndicator} aria-hidden="true" />
+                <button type="button" onClick={() => navigateFromDock("/journeys")} aria-label={t("Journeys")}
                     className={isJourneyActive ? "active-nav" : ""} aria-current={isJourneyActive ? "page" : undefined}>
                     <LuLuggage size={24} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => navigate("/settings")} aria-label={t("Settings")}
+                <button type="button" onClick={() => navigateFromDock("/settings")} aria-label={t("Settings")}
                     className={isSettingsPageActive ? "active-nav" : ""} aria-current={isSettingsPageActive ? "page" : undefined}>
                     <LuSettings size={24} aria-hidden="true" />
                 </button>
                 <div className="mobile-notification-slot" ref={setNotificationDock} />
-                <button type="button" onClick={() => navigate("/account")} aria-label={t("User")}
+                <button type="button" onClick={() => navigateFromDock("/account")} aria-label={t("User")}
                     className={isPersonalAccountActive ? "active-nav" : ""} aria-current={isPersonalAccountActive ? "page" : undefined}>
                     <AccountAvatar name={accountName} source={source} className="account-avatar mobile-account-avatar" />
                 </button>

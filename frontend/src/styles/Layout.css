@@ -361,7 +361,8 @@
     }
 
     .mobile-nav {
-        --dock-active-surface: #eaf1f7;
+        --dock-active-color: #02acef;
+        --dock-active-surface: #d4eef5;
         --dock-active-highlight: inset 0 0 0 1px #ffffffd9;
         position: fixed;
         inset: auto 0 env(safe-area-inset-bottom) 0;
@@ -381,8 +382,8 @@
 
     @supports ((backdrop-filter: blur(6px)) or (-webkit-backdrop-filter: blur(6px))) {
         .mobile-nav {
-            --dock-active-surface: linear-gradient(160deg, #00e5ff3d, #8b8b8b24 80%);
-            --dock-active-highlight: inset 0 0 0 1px #2d2d2d0d, inset 7px 3px 5px #3130303d;
+            --dock-active-surface: linear-gradient(160deg, #a5e2edeb, #e0edf0e0 85%);
+            --dock-active-highlight: inset 0 0 0 1px #4c849327, inset 7px 3px 5px #234c5540;
             background:
                 radial-gradient(ellipse at 16% 0%, #ffffff82, transparent 48%),
                 linear-gradient(165deg, #ecf9ff48 5%, #e3f2ff18 50%, #aad4f747);
@@ -396,7 +397,29 @@
         }
     }
 
+    .mobile-nav-indicator {
+        position: absolute;
+        inset: 3px auto 3px 3px;
+        width: calc((100% - 6px) / 4);
+        border-radius: 19px;
+        background: var(--dock-active-surface);
+        box-shadow: var(--dock-active-highlight);
+        pointer-events: none;
+        transform: translateX(calc(var(--dock-visible-index, var(--dock-index)) * 100%));
+        transition: transform 300ms cubic-bezier(.2,.75,.2,1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mobile-nav-indicator {
+            transition: none;
+        }
+    }
+
     .mobile-nav button {
+        position: relative;
+        appearance: none;
+        -webkit-appearance: none;
+        -webkit-tap-highlight-color: transparent;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -416,11 +439,28 @@
         font-weight: 600;
     }
 
-    .mobile-nav button.active-nav {
-        color: #02acef;
-        background: var(--dock-active-surface);
-        box-shadow: var(--dock-active-highlight);
+    .mobile-nav button:is(:hover, :active, :focus) {
+        background: transparent;
+    }
+
+    .mobile-nav button:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: -3px;
+    }
+
+    body:has(.notification-panel[data-mobile][open]) .mobile-nav {
+        --dock-visible-index: 2;
+    }
+
+    .mobile-nav button.active-nav,
+    body:has(.notification-panel[data-mobile][open]) .mobile-nav .notification-dock-trigger {
+        color: var(--dock-active-color);
         font-weight: 700;
+    }
+
+    body:has(.notification-panel[data-mobile][open]) .mobile-nav button.active-nav {
+        color: inherit;
+        font-weight: 600;
     }
 
     .mobile-logout-hidden {
