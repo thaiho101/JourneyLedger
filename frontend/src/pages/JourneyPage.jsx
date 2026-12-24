@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { formatMoney } from "../utils/money";
 import { getLocale, t } from "../i18n/language";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -94,6 +95,7 @@ function sortJourneys(journeyData) {
 
 
 function JourneyPage() {
+    const request = usePendingAction();
     const [journeys, setJourneys] = useState([]);
     const [sharedJourneys, setSharedJourneys] = useState([]);
     const [balanceSummaries, setBalanceSummaries] = useState([]);
@@ -158,6 +160,7 @@ function JourneyPage() {
 
     async function handleDeleteJourney(journeyId) {
         if (!confirm(t("🗑️ Are you sure you want to delete this journey?"))) return;
+        if (!request.start(journeyId)) return;
         try {
             await deleteJourney(journeyId);
             setJourneys((current) => current.filter((journey) => journey.id !== journeyId));
@@ -168,6 +171,8 @@ function JourneyPage() {
         } catch (error) {
             console.error(error);
             alert(t("❌ Delete failed! Please try again."));
+        } finally {
+            request.finish();
         }
     }
 
@@ -375,7 +380,7 @@ function JourneyPage() {
                                             event.stopPropagation();
                                             navigate(`/journeys/${journeyId}/edit`);
                                         }}><FaPen />{" "}{t("Edit")}</button>
-                                        <button className="btn-danger" onClick={(event) => {
+                                        <button className="btn-danger" disabled={request.pending !== null} aria-busy={request.pending === journeyId} data-pending={request.pending === journeyId} onClick={(event) => {
                                             event.stopPropagation();
                                             handleDeleteJourney(journeyId);
                                         }}><FaTrash /></button>

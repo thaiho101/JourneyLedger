@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { getLocale, t } from "../i18n/language";
 import JourneyLoans from "./JourneyLoans";
 import { useJourneyLoans } from "../hooks/useJourneyLoans";
@@ -60,6 +61,7 @@ function TripBalanceModal({
     focusLoanId = null,
     defaultCurrency,
 }) {
+    const request = usePendingAction();
     const loanState = useJourneyLoans(journeyId);
     const loans = loanState.book?.loans ?? [];
     const waitingOnViewer = loans.reduce((count, loan) => count
@@ -87,7 +89,7 @@ function TripBalanceModal({
     const [amount, setAmount] = useState("");
     const [note, setNote] = useState("");
     const [reason, setReason] = useState("");
-    const [submitting, setSubmitting] = useState(false);
+    const submitting = request.pending !== null;
     const [balanceDetails, setBalanceDetails] = useState(null);
     const [detailsLoading, setDetailsLoading] = useState(false);
     const [detailsError, setDetailsError] = useState("");
@@ -222,9 +224,9 @@ function TripBalanceModal({
         }
     }
 
-    async function finishAction(callback, successMessage) {
+    async function finishAction(key, callback, successMessage) {
+        if (!request.start(key)) return;
         try {
-            setSubmitting(true);
             await callback();
             window.dispatchEvent(new Event("journey-notifications-changed"));
             await Promise.all([refreshBalance(), loadHistory()]);
@@ -234,7 +236,7 @@ function TripBalanceModal({
             await Promise.all([refreshBalance(), loadHistory()]);
             alert(`❗ ${error.message || t("Payment action failed")}`);
         } finally {
-            setSubmitting(false);
+            request.finish();
         }
     }
 
@@ -254,6 +256,7 @@ function TripBalanceModal({
         }
 
         finishAction(
+            "record",
             () => createSettlement(journeyId, {
                 fromUserId: debt.fromUserId,
                 toUserId: debt.toUserId,
@@ -275,6 +278,7 @@ function TripBalanceModal({
         }
 
         finishAction(
+            "reject",
             () => rejectSettlement(
                 journeyId,
                 action.settlement.id,
@@ -456,7 +460,7 @@ function TripBalanceModal({
                                                     <button
                                                         type="button"
                                                         className="record-payment-button"
-                                                        onClick={() => beginRecord(expenseDebt)}
+                                                        disabled={submitting} onClick={() => beginRecord(expenseDebt)}
                                                     >{t(debt.loan ? "Record expense payment" : "Record payment")}</button>
                                                 )}
                                                 {expenseDebt && <button
@@ -487,7 +491,7 @@ function TripBalanceModal({
                                     <h3>{t("Payment history")}</h3>
                                     <p>{t("Payments stay here even when rejected or cancelled.")}</p>
                                 </div>
-                                <button type="button" onClick={loadHistory} disabled={historyLoading}>{t("Refresh")}</button>
+                                <button type="button" onClick={loadHistory} disabled={historyLoading} aria-busy={historyLoading} data-pending={historyLoading}>{t("Refresh")}</button>
                             </div>
 
                             {historyLoading ? (
@@ -569,7 +573,9 @@ function TripBalanceModal({
                                                                 <button
                                                                     type="button"
                                                                     className="confirm-payment-button"
+                                                                    disabled={submitting} aria-busy={request.pending === `confirm-${item.id}`} data-pending={request.pending === `confirm-${item.id}`}
                                                                     onClick={() => finishAction(
+                                                                        `confirm-${item.id}`,
                                                                         () => confirmSettlement(journeyId, item.id),
                                                                         t("Payment confirmed.")
                                                                     )}
@@ -578,7 +584,7 @@ function TripBalanceModal({
                                                                 <button
                                                                     type="button"
                                                                     className="reject-payment-button"
-                                                                    onClick={() => beginReject(item)}
+                                                                    disabled={submitting} onClick={() => beginReject(item)}
                                                                 >
                                                                     <FiXCircle aria-hidden="true" />{" "}{t("Reject")}</button>
                                                             </>
@@ -587,9 +593,11 @@ function TripBalanceModal({
                                                             <button
                                                                 type="button"
                                                                 className="cancel-payment-button"
+                                                                    disabled={submitting} aria-busy={request.pending === `cancel-${item.id}`} data-pending={request.pending === `cancel-${item.id}`}
                                                                 onClick={() => {
                                                                     if (confirm(t("Cancel this pending payment record?"))) {
                                                                         finishAction(
+                                                                            `cancel-${item.id}`,
                                                                             () => cancelSettlement(journeyId, item.id),
                                                                             t("Payment cancelled.")
                                                                         );
@@ -644,8 +652,8 @@ function TripBalanceModal({
                             </label>
                             <div className="payment-action-buttons">
                                 <button type="button" onClick={() => setAction(null)} disabled={submitting}>{t("Back")}</button>
-                                <button type="submit" className="save-button" disabled={submitting}>
-                                    {submitting ? "Recording…" : t("Record payment")}
+                                <button type="submit" className="save-button" disabled={submitting} aria-busy={request.pending === "record"} data-pending={request.pending === "record"}>
+                                    {t("Record payment")}
                                 </button>
                             </div>
                         </form>
@@ -668,8 +676,8 @@ function TripBalanceModal({
                             </label>
                             <div className="payment-action-buttons">
                                 <button type="button" onClick={() => setAction(null)} disabled={submitting}>{t("Back")}</button>
-                                <button type="submit" className="reject-payment-button" disabled={submitting}>
-                                    {submitting ? "Rejecting…" : t("Reject payment")}
+                                <button type="submit" className="reject-payment-button" disabled={submitting} aria-busy={request.pending === "reject"} data-pending={request.pending === "reject"}>
+                                    {t("Reject payment")}
                                 </button>
                             </div>
                         </form>

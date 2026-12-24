@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { countryName } from "../i18n/language";
 import { t } from "../i18n/language";
 import LanguagePicker from "../components/LanguagePicker";
@@ -13,6 +14,7 @@ import { PiEyeClosedDuotone } from "react-icons/pi";
 import "../styles/RegisterPage.css";
 
 function RegisterPage() {
+    const request = usePendingAction();
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
     const [email, setEmail] = useState("");
@@ -34,12 +36,15 @@ function RegisterPage() {
             return;
         }
 
+        if (!request.start()) return;
         try {
             await register(firstName, lastName, email, password, preferredCurrency);
             alert(t("✨ Registration successful! Welcome to Journey Ledger!"));
             navigate("/login");
         } catch {
             setRegisterError(t("Could not register. Please check your details and try again."));
+        } finally {
+            request.finish();
         }
     }
 
@@ -161,7 +166,7 @@ function RegisterPage() {
                 </div>
 
                 {registerError && <p className="auth-form-group full-width" role="alert">{registerError}</p>}
-                <button className="btn-primary auth-submit" type='submit'>{t("Register")}</button>
+                <button className="btn-primary auth-submit" type='submit' disabled={request.pending !== null} aria-busy={request.pending !== null} data-pending={request.pending !== null}>{t("Register")}</button>
 
             </form>
             <div className="auth-footer">{t("Already have an account?")}{" "}<Link className="custom-link" to="/login">{t("Login")}</Link>

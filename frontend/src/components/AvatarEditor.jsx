@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { useContext, useEffect, useRef, useState } from "react";
 import { AvatarContext } from "./avatarContext";
 import AccountAvatar from "./AccountAvatar";
@@ -7,6 +8,7 @@ import { t } from "../i18n/language";
 const SIZE = 256;
 
 export default function AvatarEditor({ name }) {
+    const request = usePendingAction();
     const { source, reload } = useContext(AvatarContext);
     const canvas = useRef(null);
     const thumbnail = useRef(null);
@@ -15,7 +17,7 @@ export default function AvatarEditor({ name }) {
     const [zoom, setZoom] = useState(1);
     const [x, setX] = useState(50);
     const [y, setY] = useState(50);
-    const [busy, setBusy] = useState(false);
+    const busy = request.pending !== null;
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
 
@@ -62,8 +64,8 @@ export default function AvatarEditor({ name }) {
     }
 
     async function submit() {
-        setBusy(true);
         setError("");
+        if (!request.start()) return;
         try {
             const image = await new Promise((resolve) => canvas.current.toBlob(resolve, "image/png"));
             if (!image) throw new Error("Image encoding failed");
@@ -74,7 +76,7 @@ export default function AvatarEditor({ name }) {
         } catch {
             setError(t("The profile photo could not be saved. Try again."));
         } finally {
-            setBusy(false);
+            request.finish();
         }
     }
 
@@ -98,7 +100,7 @@ export default function AvatarEditor({ name }) {
                     <label>{t("Vertical position")}<input type="range" value={y} onChange={(event) => setY(Number(event.target.value))} disabled={busy} /></label>
                     <div className="account-avatar-actions">
                         <button type="button" onClick={() => setImage(null)} disabled={busy}>{t("Cancel")}</button>
-                        <button type="button" className="btn-primary" onClick={submit} disabled={busy}>{t(busy ? "Saving…" : "Save photo")}</button>
+                        <button type="button" className="btn-primary" onClick={submit} disabled={busy} aria-busy={busy} data-pending={busy}>{t(busy ? "Saving…" : "Save photo")}</button>
                     </div>
                 </div>
             )}

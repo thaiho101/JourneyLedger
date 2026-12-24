@@ -17,3 +17,36 @@ body {
   width: fit-content;
   margin: 0 auto 1rem;
 }
+
+button[data-pending="true"]:disabled {
+    cursor: wait;
+}
+
+button[data-pending="true"],
+select[data-pending="true"] {
+    opacity: .72;
+}
+
+button[data-pending="true"]::after {
+    content: "";
+    display: inline-block;
+    box-sizing: border-box;
+    width: .9em;
+    height: .9em;
+    margin-inline-start: .5em;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    vertical-align: -.06em;
+    animation: pending-action-spin .7s linear infinite;
+}
+
+@keyframes pending-action-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button[data-pending="true"]::after {
+        animation: none;
+    }
+}

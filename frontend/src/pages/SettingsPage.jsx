@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { t } from "../i18n/language";
 import LanguagePicker from "../components/LanguagePicker";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import { TbLockPassword } from "react-icons/tb";
 
 
 function SettingsPage() {
+    const request = usePendingAction();
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,6 +29,7 @@ function SettingsPage() {
             return;
         }
 
+        if (!request.start()) return;
         try {
             await changePassword(currentPassword, newPassword);
 
@@ -37,6 +40,8 @@ function SettingsPage() {
             setConfirmPassword("");
         } catch {
             alert(t("❌ Error: Failed to change password! Please try again."));
+        } finally {
+            request.finish();
         }
     }
 
@@ -131,7 +136,7 @@ function SettingsPage() {
                         <div className="settings-actions">
                             <button
                                 className="btn-primary"
-                                type="submit"
+                                type="submit" disabled={request.pending !== null} aria-busy={request.pending !== null} data-pending={request.pending !== null}
                             >{t("Change Password")}</button>
                         </div>
 
