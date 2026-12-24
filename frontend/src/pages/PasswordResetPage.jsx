@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { t } from "../i18n/language";
 import LanguagePicker from "../components/LanguagePicker";
 import { useEffect, useState } from "react";
@@ -30,12 +31,13 @@ function ResetPasswordField({ id, label, minLength, value, onChange }) {
 }
 
 export default function PasswordResetPage({ reset = false }) {
+    const request = usePendingAction();
     const [token, setToken] = useState(() => reset ? window.location.hash.slice(1) : "");
     const [value, setValue] = useState("");
     const [confirmation, setConfirmation] = useState("");
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
-    const [busy, setBusy] = useState(false);
+    const busy = request.pending !== null;
     const validToken = /^[A-Za-z0-9_-]{43}$/.test(token);
     const title = reset ? t("Reset password") : t("Forgot password");
 
@@ -53,7 +55,7 @@ export default function PasswordResetPage({ reset = false }) {
             return;
         }
 
-        setBusy(true);
+        if (!request.start()) return;
         try {
             const result = await submitPasswordReset(
                 reset ? "reset-password" : "forgot-password",
@@ -71,7 +73,7 @@ export default function PasswordResetPage({ reset = false }) {
         } catch (failure) {
             setError(failure.message);
         } finally {
-            setBusy(false);
+            request.finish();
         }
     }
 
@@ -107,7 +109,7 @@ export default function PasswordResetPage({ reset = false }) {
                             </div>
                         )}
                         {error && <p role="alert">{t(error)}</p>}
-                        <button className="btn-primary auth-submit" type="submit" disabled={busy}>
+                        <button className="btn-primary auth-submit" type="submit" disabled={busy} aria-busy={busy} data-pending={busy}>
                             {busy ? t("Please wait…") : reset ? t("Update password") : t("Send reset link")}
                         </button>
                     </form>

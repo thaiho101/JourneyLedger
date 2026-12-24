@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { t } from "../i18n/language";
 import { formatMoney } from "../utils/money";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -100,6 +101,7 @@ function notificationDetail(item, detail, phrase) {
 }
 
 export default function NotificationBell({ onActions, dock }) {
+    const openingItem = usePendingAction();
     const navigate = useNavigate();
     const location = useLocation();
     const dialog = useRef(null);
@@ -175,12 +177,15 @@ export default function NotificationBell({ onActions, dock }) {
     const updates = inbox?.updates ?? [];
     const newCount = inbox?.newCount ?? 0;
 
-    async function follow(item) {
+    async function follow(item, key) {
+        if (!openingItem.start(key)) return;
         try {
             if (item.notificationId != null) await request(`/${item.notificationId}/read`, {});
         } catch (failure) {
             setError(failure.message);
             return;
+        } finally {
+            openingItem.finish();
         }
         setError("");
         dialog.current.close();
@@ -202,10 +207,13 @@ export default function NotificationBell({ onActions, dock }) {
         const loan = item.loanId != null;
         const { Icon = FiBell, tone = "edited", phrase } = notificationStyles[item.kind] ?? {};
         const { actor, detail } = notificationText(item, phrase);
+        const key = item.notificationId ?? `${item.kind}-${item.loanEntryId ?? item.paymentId}`;
+        const pending = openingItem.pending === key;
         return (
-            <button type="button" key={item.notificationId ?? `${item.kind}-${item.loanEntryId ?? item.paymentId}`}
+            <button type="button" key={key}
+                disabled={openingItem.pending !== null} aria-busy={pending} data-pending={pending}
                 className={`notification-item${item.read ? "" : " notification-unread"}`}
-                onClick={() => void follow(item)}>
+                onClick={() => void follow(item, key)}>
                 <strong>{item.journeyName}</strong>
                 <span className="notification-item-copy">
                     <Icon aria-hidden="true" className={`notification-event-icon notification-event-icon--${tone}`} />

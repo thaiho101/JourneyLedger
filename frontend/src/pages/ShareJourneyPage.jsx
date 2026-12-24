@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { t } from "../i18n/language";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -17,6 +18,7 @@ import "../styles/ShareJourneyPage.css";
 import "../styles/Common.css";
 
 function ShareJourneyPage() {
+    const request = usePendingAction();
     const { journeyId } = useParams();
 
     const [email, setEmail] = useState("");
@@ -26,7 +28,6 @@ function ShareJourneyPage() {
     const [shares, setShares] = useState([]);
 
     const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
 
     const [errorMessage, setErrorMessage] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
@@ -76,8 +77,8 @@ function ShareJourneyPage() {
             return;
         }
 
+        if (!request.start("share")) return;
         try {
-            setSubmitting(true);
             setErrorMessage("");
             setSuccessMessage("");
 
@@ -101,11 +102,12 @@ function ShareJourneyPage() {
             console.error(error);
             setErrorMessage(t("Unable to share this journey. Please check the email address and try again."));
         } finally {
-            setSubmitting(false);
+            request.finish();
         }
     }
 
     async function handlePermissionChange(userId, newPermission) {
+        if (!request.start(`permission-${userId}`)) return;
         try {
             setErrorMessage("");
             setSuccessMessage("");
@@ -128,6 +130,8 @@ function ShareJourneyPage() {
         } catch (error) {
             console.error(error);
             setErrorMessage(t("Unable to update permission."));
+        } finally {
+            request.finish();
         }
     }
 
@@ -140,6 +144,7 @@ function ShareJourneyPage() {
             return;
         }
 
+        if (!request.start(`remove-${userId}`)) return;
         try {
             setErrorMessage("");
             setSuccessMessage("");
@@ -156,6 +161,8 @@ function ShareJourneyPage() {
         } catch (error) {
             console.error(error);
             setErrorMessage(t("Unable to remove shared access."));
+        } finally {
+            request.finish();
         }
     }
 
@@ -236,11 +243,9 @@ function ShareJourneyPage() {
                         <button
                             type="submit"
                             className="share-submit-button"
-                            disabled={submitting}
+                            disabled={request.pending !== null} aria-busy={request.pending === "share"} data-pending={request.pending === "share"}
                         >
-                            {submitting
-                                ? "Sharing..."
-                                : t("Share Journey")}
+                            {t("Share Journey")}
                         </button>
                     </form>
 
@@ -297,6 +302,7 @@ function ShareJourneyPage() {
                                     <div className="shared-user-actions">
                                         <select
                                             className="shared-permission-select"
+                                            disabled={request.pending !== null} aria-busy={`permission-${share.userId}` === request.pending} data-pending={`permission-${share.userId}` === request.pending}
                                             value={share.permission}
                                             onChange={(event) =>
                                                 handlePermissionChange(
@@ -313,6 +319,7 @@ function ShareJourneyPage() {
                                         <button
                                             type="button"
                                             className="remove-share-button"
+                                            disabled={request.pending !== null} aria-busy={`remove-${share.userId}` === request.pending} data-pending={`remove-${share.userId}` === request.pending}
                                             onClick={() =>
                                                 handleRemoveShare(
                                                     share.userId,

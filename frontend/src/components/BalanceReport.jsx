@@ -65,6 +65,7 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
     const attempt = useRef(0);
     const [preview, setPreview] = useState(null);
     const [pending, setPending] = useState(false);
+    const generating = useRef(false);
     const [error, setError] = useState("");
 
     useEffect(() => () => {
@@ -74,6 +75,8 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
     }, []);
 
     async function showPreview() {
+        if (generating.current) return;
+        generating.current = true;
         const request = ++attempt.current;
         setError("");
         setPending(true);
@@ -135,6 +138,7 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
                 setError(t("Could not prepare the PDF."));
             }
         } finally {
+            generating.current = false;
             if (attempt.current === request) setPending(false);
         }
     }
@@ -149,7 +153,7 @@ export default function BalanceReport({ journeyName, title, scope, headers, rows
 
     return headerTarget && createPortal(
         <div className="balance-report">
-            <button type="button" className="balance-pdf-action" onClick={showPreview} disabled={pending || (rows.length === 0 && sections.length === 0)}>
+            <button type="button" className="balance-pdf-action" onClick={showPreview} aria-busy={pending} data-pending={pending} disabled={pending || (rows.length === 0 && sections.length === 0)}>
                 <PdfIcon />
                 {pending ? t("Preparing PDF…") : t("Export PDF")}
             </button>

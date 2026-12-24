@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { countryName } from "../i18n/language";
 import { t } from "../i18n/language";
 import { useState, useEffect } from "react";
@@ -8,6 +9,7 @@ import "../styles/Common.css";
 import "../styles/JourneyForm.css";
 
 function CreateJourneyPage() {
+    const request = usePendingAction();
     const [journeyName, setJourneyName] = useState("");
     const [originCountry, setOriginCountry] = useState("");
     const [destinationCountry, setDestinationCountry] = useState("");
@@ -26,8 +28,9 @@ function CreateJourneyPage() {
     }, []);
 
     async function handleCreateJourney(event) {
+        event.preventDefault();
+        if (!request.start()) return;
         try {
-            event.preventDefault();
             const data = await createJourney(journeyName, originCountry, destinationCountry, fromDate, toDate, defaultCurrency);
 
             console.log(data);
@@ -41,6 +44,8 @@ function CreateJourneyPage() {
         } catch (error) {
             console.log(error);
             alert(t("❌ Error: Create journey failed! Please try again."));
+        } finally {
+            request.finish();
         }
 
 
@@ -187,7 +192,7 @@ function CreateJourneyPage() {
 
                             <button type='button' className="cancel-button" onClick={() => navigate("/journeys")}>{t("Cancel")}</button>
                             
-                            <button className="save-button" type='submit'>{t("Save")}</button>
+                            <button className="save-button" type='submit' disabled={request.pending !== null} aria-busy={request.pending !== null} data-pending={request.pending !== null}>{t("Save")}</button>
 
                         </div>
 

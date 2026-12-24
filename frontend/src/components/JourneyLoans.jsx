@@ -11,13 +11,13 @@ function localMinute() {
     return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-function ConfirmableEntry({ entry, viewerId, disabled, onDecision }) {
+function ConfirmableEntry({ entry, viewerId, disabled, pending, onDecision }) {
     return <>
         <span className={`loan-status status-${entry.status.toLowerCase()}`}>{t(entry.status)}</span>
         <ul className="loan-activity">{activity(entry).map((line) => <li key={line}>{line}</li>)}</ul>
         {entry.status === "PENDING" && entry.createdBy.id !== viewerId && <div className="loan-actions">
-            <button type="button" disabled={disabled} onClick={() => onDecision(entry.id, true)}>{t("Confirm transfer")}</button>
-            <button type="button" disabled={disabled} onClick={() => onDecision(entry.id, false)}>{t("Reject")}</button>
+            <button type="button" disabled={disabled} aria-busy={pending === "confirm-" + entry.id} data-pending={pending === "confirm-" + entry.id} onClick={() => onDecision(entry.id, true)}>{t("Confirm transfer")}</button>
+            <button type="button" disabled={disabled} aria-busy={pending === "reject-" + entry.id} data-pending={pending === "reject-" + entry.id} onClick={() => onDecision(entry.id, false)}>{t("Reject")}</button>
         </div>}
     </>;
 }
@@ -26,7 +26,8 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
     const { book, error: loadError, refresh } = loanState;
     const loans = book && (visibleLoans ?? book.loans);
     const [form, setForm] = useState(null);
-    const [busy, setBusy] = useState(false);
+    const [pending, setPending] = useState(null);
+    const busy = pending !== null;
     const [error, setError] = useState("");
     const [feedback, setFeedback] = useState("");
     const working = useRef(false);
@@ -55,10 +56,10 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
         setForm((previous) => ({ ...previous, [field]: value, requestId: globalThis.crypto.randomUUID() }));
     }
 
-    async function submit(path, data, message) {
+    async function submit(key, path, data, message) {
         if (working.current) return;
         working.current = true;
-        setBusy(true);
+        setPending(key);
         setError("");
         setFeedback("");
         try {
@@ -70,7 +71,7 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
             setError(failure.message);
         } finally {
             working.current = false;
-            setBusy(false);
+            setPending(null);
         }
     }
 
@@ -81,15 +82,15 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
             transferredAt: new Date(form.date).toISOString(),
         };
         if (form.loan) {
-            void submit(`/${form.loan.principal.id}/repayments`, transfer, "Request sent for confirmation.");
+            void submit("form", `/${form.loan.principal.id}/repayments`, transfer, "Request sent for confirmation.");
         } else {
-            void submit("", { otherUserId: Number(form.otherUserId), lending: form.lending,
+            void submit("form", "", { otherUserId: Number(form.otherUserId), lending: form.lending,
                 currency: form.currency, transfer }, "Request sent for confirmation.");
         }
     }
 
     function decide(entryId, accept) {
-        void submit(`/entries/${entryId}/decision`, { accept }, accept ? "Transfer confirmed." : "Transfer rejected.");
+        void submit(`${accept ? "confirm" : "reject"}-${entryId}`, `/entries/${entryId}/decision`, { accept }, accept ? "Transfer confirmed." : "Transfer rejected.");
     }
 
     return <section className="journey-loans" aria-label={t("Loans")}>
@@ -144,7 +145,7 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
                 </label>
             </fieldset>
             <div className="loan-actions">
-                <button disabled={busy} type="submit">{t("Send for confirmation")}</button>
+                <button disabled={busy} aria-busy={pending === "form"} data-pending={pending === "form"} type="submit">{t("Send for confirmation")}</button>
                 <button disabled={busy} type="button" onClick={() => setForm(null)}>{t("Cancel")}</button>
             </div>
         </form>}
@@ -160,12 +161,12 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
             <div className="loan-card-content">
                 <p>{t("Principal")} <strong>{formatMoney(loan.principal.amount, loan.currency)}</strong>
                     {" · "}{t("Confirmed repayments")} <strong>{formatMoney(loan.repaid, loan.currency)}</strong></p>
-                <ConfirmableEntry entry={loan.principal} viewerId={book.viewerId} disabled={busy} onDecision={decide} />
+                <ConfirmableEntry entry={loan.principal} viewerId={book.viewerId} disabled={busy} pending={pending} onDecision={decide} />
                 {loan.remaining > 0 && <button type="button" disabled={busy} onClick={() => openForm(loan)}>{t("Record repayment")}</button>}
                 {loan.repayments.length > 0 && <h4>{t("Repayment history")}</h4>}
                 {loan.repayments.map((entry) => <div className="loan-repayment" key={entry.id}>
                     <strong>{formatMoney(entry.amount, loan.currency)}</strong>{" "}
-                    <ConfirmableEntry entry={entry} viewerId={book.viewerId} disabled={busy} onDecision={decide} />
+                    <ConfirmableEntry entry={entry} viewerId={book.viewerId} disabled={busy} pending={pending} onDecision={decide} />
                 </div>)}
             </div>
         </details>)}

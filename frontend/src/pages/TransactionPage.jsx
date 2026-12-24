@@ -1,3 +1,4 @@
+import usePendingAction from "../hooks/usePendingAction";
 import { getLocale, t } from "../i18n/language";
 import MoneyInput from "../components/MoneyInput";
 import { formatAmount, formatMoney, equalShare } from "../utils/money";
@@ -193,6 +194,7 @@ function treatedGroupText(transaction) {
 
 
 function TransactionPage() {
+    const request = usePendingAction();
     const [transactions, setTransactions] = useState([]);
     const { journeyId } = useParams();
     const location = useLocation();
@@ -569,7 +571,8 @@ function TransactionPage() {
         setIsAddModalOpen(true);
     }
 
-    function closeAddTransactionModal() {
+    function closeAddTransactionModal(saved = false) {
+        if (saved !== true && request.action.current !== null) return;
         setIsAddModalOpen(false);
         resetCreateTransactionForm();
     }
@@ -652,6 +655,7 @@ function TransactionPage() {
             splits,
         };
 
+        if (!request.start("create")) return;
         try {
             const newTransaction = await createTransaction(journeyId, transactionRequest);
             const updatedTransactions = [newTransaction, ...transactions].sort(
@@ -659,13 +663,14 @@ function TransactionPage() {
             );
 
             setTransactions(updatedTransactions);
-            await refreshCategorySummary();
-            await refreshJourneyBalance();
-            closeAddTransactionModal();
+            await Promise.allSettled([refreshCategorySummary(), refreshJourneyBalance()]);
+            closeAddTransactionModal(true);
             alert(t("✅ Transaction added successfully!"));
         } catch (error) {
             console.error("Create transaction failed:", error);
             alert(`❗ ${error.message || t("Failed to create transaction")}`);
+        } finally {
+            request.finish();
         }
     }
 
@@ -675,22 +680,26 @@ function TransactionPage() {
             return
         }
 
+        if (!request.start("delete")) return;
         try {
             await deleteTransaction(journeyId, transactionId);
+            setActionMenu(null);
             setTransactions(transactions.filter(transaction => transaction.id !== transactionId));
 
-            await refreshCategorySummary();
-            await refreshJourneyBalance();
+            await Promise.allSettled([refreshCategorySummary(), refreshJourneyBalance()]);
 
             alert(t("✅ Transaction deleted successfully!"));
         } catch (error) {
             alert(t("❌ Delete failed! Please try again."));
+        } finally {
+            request.finish();
         }
 
 
     }
 
-    function closeEditModal() {
+    function closeEditModal(saved = false) {
+        if (saved !== true && request.action.current !== null) return;
         setEditingTransactionId(null);
     }
 
@@ -862,6 +871,7 @@ function TransactionPage() {
             }
         }
 
+        if (!request.start("edit")) return;
         try {
             const normalizedSplits = hasSplit && editingSplitConfiguration.splitType === "TREAT" && editTreatHostId
                 ? [{ userId: Number(editTreatHostId) }]
@@ -904,15 +914,16 @@ function TransactionPage() {
         );
             setTransactions(transactions.map(t => t.id === transactionId ? updatedTransaction : t));
 
-            await refreshCategorySummary();
-            await refreshJourneyBalance();
+            await Promise.allSettled([refreshCategorySummary(), refreshJourneyBalance()]);
 
-            closeEditModal();
+            closeEditModal(true);
             setCategory("");
             alert(t("✅ Changes saved successfully!"))
         } catch (error) {
             console.error("Save transaction failed:", error);
             alert(`❗ ${error.message || t("Save transaction failed")}`);
+        } finally {
+            request.finish();
         }
     }
 
@@ -1242,7 +1253,7 @@ function TransactionPage() {
                             <button
                                 type="button"
                                 className="transaction-modal-close"
-                                onClick={closeAddTransactionModal}
+                                disabled={request.pending !== null} onClick={closeAddTransactionModal}
                                 aria-label={t("Close add transaction")}
                             >
                                 ×
@@ -1488,9 +1499,9 @@ function TransactionPage() {
                             <button
                                 type="button"
                                 className="cancel-button"
-                                onClick={closeAddTransactionModal}
+                                disabled={request.pending !== null} onClick={closeAddTransactionModal}
                             >{t("Cancel")}</button>
-                            <button type="submit" className="save-button">{t("Add Transaction")}</button>
+                            <button type="submit" className="save-button" disabled={request.pending !== null} aria-busy={request.pending === "create"} data-pending={request.pending === "create"}>{t("Add Transaction")}</button>
                         </div>
                     </form>
                 </div>
@@ -1589,9 +1600,8 @@ function TransactionPage() {
                             handleEditTransaction(actionMenu.transaction);
                             setActionMenu(null);
                         }}>{t("Edit")}</button>
-                        <button type="button" className="transaction-action-delete" onClick={() => {
-                            handleDeleteTransaction(actionMenu.transaction.id);
-                            setActionMenu(null);
+                        <button type="button" className="transaction-action-delete" disabled={request.pending !== null} aria-busy={request.pending === "delete"} data-pending={request.pending === "delete"} onClick={() => {
+                            void handleDeleteTransaction(actionMenu.transaction.id);
                         }}>{t("Delete")}</button>
                     </>}
                     </>}
@@ -1708,7 +1718,7 @@ function TransactionPage() {
                             <button
                                 type="button"
                                 className="transaction-modal-close"
-                                onClick={closeEditModal}
+                                disabled={request.pending !== null} onClick={closeEditModal}
                                 aria-label={t("Close edit transaction")}
                             >
                                 ×
@@ -1959,10 +1969,11 @@ function TransactionPage() {
                         </div>
 
                         <div className="transaction-modal-footer">
-                            <button type="button" className="cancel-button" onClick={closeEditModal}>{t("Cancel")}</button>
+                            <button type="button" className="cancel-button" disabled={request.pending !== null} onClick={closeEditModal}>{t("Cancel")}</button>
                             <button
                                 type="button"
                                 className="save-button"
+                                disabled={request.pending !== null} aria-busy={request.pending === "edit"} data-pending={request.pending === "edit"}
                                 onClick={() => handleSaveTransaction(editingTransactionId)}
                             >{t("Save Changes")}</button>
                         </div>
