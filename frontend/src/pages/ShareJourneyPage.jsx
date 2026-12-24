@@ -200,11 +200,14 @@ function ShareJourneyPage() {
                                 <ul className="share-email-suggestions" aria-label={t("Previously invited people")}>
                                     {suggestions.map((person) => (
                                         <li key={person.id}>
-                                            <button type="button" onClick={() => {
-                                                setEmail(person.email);
-                                                setSuggestions([]);
-                                                setShowSuggestions(false);
-                                            }}>
+                                            <button type="button"
+                                                // Safari may blur the email field before dispatching the click.
+                                                onMouseDown={(event) => event.preventDefault()}
+                                                onClick={() => {
+                                                    setEmail(person.email);
+                                                    setSuggestions([]);
+                                                    setShowSuggestions(false);
+                                                }}>
                                                 <strong>{[person.firstName, person.lastName].filter(Boolean).join(" ")}</strong>
                                                 <span>{person.email}</span>
                                             </button>
