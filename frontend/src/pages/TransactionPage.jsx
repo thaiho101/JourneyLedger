@@ -561,7 +561,11 @@ function TransactionPage() {
     }
 
     function openAddTransactionModal() {
+        const now = new Date();
+        const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+
         resetCreateTransactionForm();
+        setTransactionDate(localTime.toISOString().slice(0, 16));
         setIsAddModalOpen(true);
     }
 
