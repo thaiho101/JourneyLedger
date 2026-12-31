@@ -371,20 +371,20 @@
         z-index: 999;
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        width: min(440px, calc(100% - 24px));
+        width: min(340px, calc(100% - 24px));
         box-sizing: border-box;
         margin-inline: auto;
         padding: 3px;
         color: #173e5a;
         background: #f5faff;
         border: 1px solid #d2e5f5;
-        border-radius: 23px;
+        border-radius: 999px;
         box-shadow: 0 5px 18px #173e5a28;
     }
 
     @supports ((backdrop-filter: blur(6px)) or (-webkit-backdrop-filter: blur(6px))) {
         .mobile-nav {
-            --dock-active-surface: linear-gradient(160deg, #a5e2edeb, #e0edf0e0 85%);
+            --dock-active-surface: linear-gradient(160deg, #a5e2ed6b, #e0edf051 85%);
             --dock-active-highlight: inset 0 0 0 1px #4c849327, inset 7px 3px 5px #234c5540;
             background:
                 radial-gradient(ellipse at 16% 0%, #ffffff82, transparent 48%),
@@ -394,8 +394,8 @@
                 0 6px 20px #123f6926,
                 inset 0 1px 2px #ffffffec,
                 inset 0 -2px 4px #3d76aa40;
-            -webkit-backdrop-filter: blur(7px) saturate(155%);
-            backdrop-filter: blur(7px) saturate(155%);
+            -webkit-backdrop-filter: blur(4px) saturate(155%);
+            backdrop-filter: blur(4px) saturate(155%);
         }
     }
 
@@ -403,7 +403,7 @@
         position: absolute;
         inset: 3px auto 3px 3px;
         width: calc((100% - 6px) / 4);
-        border-radius: 19px;
+        border-radius: 999px;
         background: var(--dock-active-surface);
         box-shadow: var(--dock-active-highlight);
         pointer-events: none;
@@ -499,3 +499,5 @@
         font-size: 13px;
     }
 }
+
+
