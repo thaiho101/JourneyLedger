@@ -23,3 +23,16 @@ export async function changePassword(currentPassword, newPassword) {
 
     return await response.text();
 }
+
+export async function savePreferredCurrency(currency) {
+    const response = await fetch(`${API_BASE_URL}/api/settings/currency`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: JSON.stringify({ currency }),
+    });
+
+    if (!response.ok) throw new Error("Could not save default currency.");
+}

@@ -1,4 +1,13 @@
 export default {
+    "This currency is preselected when you create a journey. You can change it for each journey.": "Tiền tệ này được chọn sẵn khi tạo chuyến đi mới. Bạn có thể chọn lại cho từng chuyến đi.",
+    "Could not save default currency.": "Không thể lưu tiền tệ mặc định.",
+    "Could not load default currency.": "Không thể tải tiền tệ mặc định.",
+    "Security": "Bảo mật",
+    "Preferences": "Tùy chọn",
+    "Dark": "Tối",
+    "Light": "Sáng",
+    "System": "Theo hệ thống",
+    "Appearance": "Giao diện",
     "Show all loans": "Xem tất cả khoản vay",
     "Unread notifications: {count}": "{count} thông báo chưa đọc",
     " requested confirmation of a repayment of ": " yêu cầu xác nhận khoản trả nợ ",

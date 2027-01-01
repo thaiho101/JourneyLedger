@@ -12,7 +12,7 @@ import { FaArrowLeft } from "react-icons/fa6";
 import NotificationBell from "./NotificationBell";
 import { MobileDockContext } from "./mobileDockContext";
 
-function AppLayout({ title, children, headerActions, mobileTitleActions, mobileTopActions, onNotificationActions, showBackButton = false }) {
+function AppLayout({ title, children, headerActions, mobileTitleActions, mobileTopActions, onNotificationActions, showBackButton = false, backTo }) {
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -113,12 +113,16 @@ function AppLayout({ title, children, headerActions, mobileTitleActions, mobileT
             <main className="main-area">
                 <header className="topbar">
                     <div className="topbar-heading">
-                        {(isTransactionPageActive || showBackButton) && (
+                        {(isTransactionPageActive || showBackButton || backTo) && (
                             <button
                                 type="button"
-                                className="header-back-btn"
+                                className={backTo ? "header-back-btn header-back-btn--destination" : "header-back-btn"}
                                 aria-label={t("Go back")}
-                                onClick={() => location.key === "default" ? navigate("/journeys") : navigate(-1)}
+                                onClick={() => {
+                                    if (backTo) navigate(backTo, { replace: true });
+                                    else if (location.key === "default") navigate("/journeys");
+                                    else navigate(-1);
+                                }}
                             >
                                 <FaArrowLeft aria-hidden="true" />
                             </button>

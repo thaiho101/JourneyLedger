@@ -1,0 +1,127 @@
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --dark-page: #101923;
+    --dark-surface: #192633;
+    --dark-raised: #223344;
+    --dark-border: #3a5064;
+    --dark-text: #e9f2fa;
+    --dark-muted: #b4c9da;
+    --dark-link: #83caff;
+    --money-in: #8ee2ad;
+    --money-out: #ffad90;
+    --money-zero: #b4c9da;
+}
+
+[data-theme="dark"] :is(body, .app-layout, .main-area, .content-area) {
+    background-color: var(--dark-page);
+    color: var(--dark-text);
+}
+
+[data-theme="dark"] :is(.sidebar, .topbar, .auth-page) {
+    background-image: linear-gradient(#101923bc, #101923e0), url("../../public/images/login_background.png");
+    background-color: var(--dark-page);
+    border-color: var(--dark-border);
+    box-shadow: none;
+}
+
+[data-theme="dark"] :is(.sidebar-logo p, .topbar-title, .journey-header-title, .journey-section-title, .share-page-title) {
+    color: var(--dark-text);
+}
+
+[data-theme="dark"] .topbar :is(.header-logout, .header-back-btn, .journey-search-toggle, .balance-trigger-button, .notification-trigger, .create-journey-bttn) {
+    color: var(--dark-text);
+    background: #243b51ac;
+    border-color: #8ab2cc65;
+    box-shadow: inset 0 0 5px #a8dbff40;
+}
+
+[data-theme="dark"] :is(
+    .settings-layout .settings-card, .settings-menu, .journey-card, .journey-empty-state,
+    .journey-name-search, .form-card, .table-card, .share-form-card, .shared-users-card,
+    .auth-card, .account-card, .edit-split-section, .edit-participant-row, .transaction-amount-input,
+    .amount-input, .summary-card, .category-summary-card, .add-transaction-toolbar,
+    .transaction-search, .transaction-action-panel, .transaction-details-dialog,
+    .transaction-modal, .transaction-modal-footer, .transaction-history-dialog,
+    .settlement-debt-row, .balance-details-panel, .balance-activity-card,
+    .payment-history-card, .payment-action-panel, .balance-report-dialog,
+    .journey-analysis, .analysis-panel, .analysis-metrics > div,
+    .notification-panel, .notification-item, .share-email-suggestions
+) {
+    background: var(--dark-surface);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+[data-theme="dark"] :is(
+    .summary-item, .analysis-personal, .journey-filters button:not(.active),
+    .transaction-type-selector, .transaction-amount-input span, .edit-participant-row.selected,
+    .edit-split-total, .split-explanation, .analysis-chart-content li button[aria-pressed="true"],
+    .journey-currency, .transaction-table thead th, .transaction-table tbody tr:nth-child(even),
+    .notification-item.notification-unread, .notification-panel header,
+    .transaction-modal-close, .analysis-close, .analysis-chart-tabs button:not([aria-pressed="true"])
+) {
+    background: var(--dark-raised);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+[data-theme="dark"] .transaction-table tbody tr:nth-child(odd) { background: var(--dark-surface); }
+[data-theme="dark"] .transaction-table tbody tr:hover { background: var(--dark-raised); }
+
+[data-theme="dark"] :is(
+    .settings-menu-row, .settings-title, .settings-row label, .settings-language .language-picker,
+    .transaction-modal-header h2, .transaction-modal label, .summary-title, .section-title,
+    .transaction-toolbar-heading h2, .transaction-table td, .category-summary-card h4,
+    .payment-action-panel h3, .payment-action-panel label, .account-value, .auth-form-group label,
+    .edit-participant-choice strong, .edit-participants-header h3, .edit-split-total strong,
+    .split-explanation strong, .transaction-type-selector button:not(.active), .share-form-group label,
+    .share-form-header h2, .journey-form-row label
+) { color: var(--dark-text); }
+
+[data-theme="dark"] :is(
+    .settings-menu-value, .settings-group-title, .settings-menu-chevron, .journey-dates,
+    .journey-total-days, .shared-by, .summary-label, .transaction-toolbar-heading p,
+    .transaction-modal-eyebrow, .analysis-context, .analysis-chart-content small, .account-label,
+    .edit-participant-choice small, .edit-participants-header p, .share-form-header p
+) { color: var(--dark-muted); }
+
+[data-theme="dark"] :is(.journey-share, .transaction-action-panel button) {
+    color: var(--dark-link);
+}
+
+[data-theme="dark"] :is(.settings-menu-row:hover, .settings-theme-options label:hover) {
+    background: var(--dark-raised);
+}
+
+[data-theme="dark"] :is(.settings-menu-row + .settings-menu-row, .journey-card-footer, th, td, .transaction-modal-header) {
+    border-color: var(--dark-border);
+}
+
+[data-theme="dark"] :is(.app-layout, dialog, .auth-card) :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+    background-color: var(--dark-page);
+    border-color: var(--dark-border);
+    color: var(--dark-text);
+}
+
+[data-theme="dark"] :is(.notification-review, .settings-error, .settings-language [role="alert"]) {
+    color: #ffc2a3;
+}
+
+@media (max-width: 768px) {
+    [data-theme="dark"] .mobile-nav {
+        --dock-active-color: #9cddff;
+        --dock-active-surface: #375973;
+        --dock-active-highlight: inset 0 0 0 1px #b9e6ff55;
+        background: #182c3fed;
+        color: #d8edf8;
+        border-color: #95bcd56b;
+        box-shadow: 0 6px 16px #0006, inset 0 1px 2px #d3edff44;
+    }
+
+    @supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+        [data-theme="dark"] .mobile-nav {
+            --dock-active-surface: linear-gradient(160deg, #80d1ff50, #86b5dd1f 85%);
+            background: linear-gradient(165deg, #41637bce, #15283caa);
+        }
+    }
+}

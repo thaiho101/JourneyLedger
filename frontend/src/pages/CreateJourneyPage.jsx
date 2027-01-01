@@ -1,9 +1,10 @@
 import usePendingAction from "../hooks/usePendingAction";
 import { countryName } from "../i18n/language";
 import { t } from "../i18n/language";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { createJourney } from "../services/journeyService";
+import { getCurrentUser } from "../services/userService";
 import AppLayout from "../components/AppLayout";
 import "../styles/Common.css";
 import "../styles/JourneyForm.css";
@@ -17,15 +18,23 @@ function CreateJourneyPage() {
     const [toDate, setToDate] = useState("");
     const [defaultCurrency, setDefaultCurrency] = useState("USD");
     const navigate = useNavigate();
+    const currencyEdited = useRef(false);
+    const preferredCurrency = useRef(null);
 
     useEffect(() => {
-       const token = localStorage.getItem('authToken');
-       
-       if (!token) {
-        navigate("/login");
-        return;
-       }
-    }, []);
+        if (!localStorage.getItem("authToken")) {
+            navigate("/login");
+            return;
+        }
+
+        let active = true;
+        getCurrentUser().then(user => {
+            if (!active || !user.preferredCurrency) return;
+            preferredCurrency.current = user.preferredCurrency;
+            if (!currencyEdited.current) setDefaultCurrency(user.preferredCurrency);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [navigate]);
 
     async function handleCreateJourney(event) {
         event.preventDefault();
@@ -119,7 +128,7 @@ function CreateJourneyPage() {
             const selectedDest = e.target.value;
             setDestinationCountry(selectedDest);
 
-            if (countryCurrencies[selectedDest]) {
+            if (!preferredCurrency.current && !currencyEdited.current && countryCurrencies[selectedDest]) {
                 setDefaultCurrency(countryCurrencies[selectedDest]);
             }
         } catch (error) {
@@ -166,10 +175,13 @@ function CreateJourneyPage() {
                                 
                                 <select
                                 value={defaultCurrency}
-                                onChange={(e) => setDefaultCurrency(e.target.value)}
+                                onChange={(e) => {
+                                    currencyEdited.current = true;
+                                    setDefaultCurrency(e.target.value);
+                                }}
                                 >
                                     {
-                                        Array.from(new Set(Object.values(countryCurrencies))).map((currencyCode) => (
+                                        Array.from(new Set([...Object.values(countryCurrencies), defaultCurrency])).map((currencyCode) => (
                                             <option key={currencyCode} value={currencyCode}>{currencyCode}</option>
                                         ))
                                     }
