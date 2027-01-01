@@ -7,6 +7,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.fortuneterm.journeyledger.dto.ChangePasswordRequest;
 import com.fortuneterm.journeyledger.entity.User;
+import com.fortuneterm.journeyledger.enums.Currency;
 import com.fortuneterm.journeyledger.exception.InvalidCredentialsException;
 import com.fortuneterm.journeyledger.exception.UserNotFoundException;
 import com.fortuneterm.journeyledger.repository.UserRepository;
@@ -33,6 +34,13 @@ public class SettingsService {
         User user = userRepository.findLockedByEmail(authentication.getName())
                 .orElseThrow(() -> new UserNotFoundException("User not found"));
         user.setPreferredLanguage(language);
+    }
+
+    @Transactional
+    public void updateCurrency(Currency currency, Authentication authentication) {
+        User user = userRepository.findLockedByEmail(authentication.getName())
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        user.setPreferredCurrency(currency);
     }
 
     @Transactional

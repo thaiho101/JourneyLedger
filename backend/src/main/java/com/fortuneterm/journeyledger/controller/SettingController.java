@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fortuneterm.journeyledger.dto.ChangePasswordRequest;
 import com.fortuneterm.journeyledger.service.SettingsService;
+import com.fortuneterm.journeyledger.enums.Currency;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +34,14 @@ public class SettingController {
     @PutMapping("/language")
     public ResponseEntity<Void> language(@Valid @RequestBody LanguagePreference preference, Authentication authentication) {
         settingsService.updateLanguage(preference.language(), authentication);
+        return ResponseEntity.noContent().build();
+    }
+
+    public record CurrencyPreference(@NotNull Currency currency) {}
+
+    @PutMapping("/currency")
+    public ResponseEntity<Void> currency(@Valid @RequestBody CurrencyPreference preference, Authentication authentication) {
+        settingsService.updateCurrency(preference.currency(), authentication);
         return ResponseEntity.noContent().build();
     }
 
