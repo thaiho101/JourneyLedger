@@ -184,7 +184,7 @@ function reportBalance(cents, currency, text) {
 export default function PersonBalance({ journeyId, journeyName, participants, transactions, settlements, currentUserId, onTransaction, reportTarget, loans = [], onLoans }) {
     const [selectedPerson, setSelectedPerson] = useState(null);
     const [selectedPair, setSelectedPair] = useState(null);
-    const [currencyFilter, setCurrencyFilter] = useState("");
+    const [selectedCurrency, setCurrencyFilter] = useState("");
     const personFilterLabel = t("View balances for");
     const labelBreak = personFilterLabel.lastIndexOf(" ");
     const personId = selectedPerson ?? currentUserId ?? participants[0]?.userId;
@@ -194,6 +194,7 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
     ]));
     const personLoans = loans.filter((loan) => loan.lender.id === personId || loan.borrower.id === personId);
     const currencies = [...new Set([...activity, ...personLoans].map((entry) => entry.currency))].sort();
+    const currencyFilter = currencies.length > 1 && currencies.includes(selectedCurrency) ? selectedCurrency : "";
     const groups = new Map();
     for (const entry of activity) {
         if (currencyFilter && entry.currency !== currencyFilter) continue;
@@ -254,7 +255,7 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
                             {Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}
                         </select>
                     </label>
-                    <label className="balance-currency-filter"><span>{t("Currency")}</span>
+                    {currencies.length > 1 && <label className="balance-currency-filter"><span>{t("Currency")}</span>
                         <select value={currencyFilter} onChange={(event) => {
                             setCurrencyFilter(event.target.value);
                             setSelectedPair(null);
@@ -262,7 +263,7 @@ export default function PersonBalance({ journeyId, journeyName, participants, tr
                             <option value="">{t("All currencies")}</option>
                             {currencies.map((currency) => <option key={currency}>{currency}</option>)}
                         </select>
-                    </label>
+                    </label>}
                 </div>
                 <p>{t("Direct balances with {person}, before group simplification.", { person: personName })}</p>
                 {loanReport.rows.length > 0 && <button type="button" onClick={onLoans}>{t("View loans")}</button>}

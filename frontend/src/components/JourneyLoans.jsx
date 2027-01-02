@@ -3,6 +3,7 @@ import { t } from "../i18n/language";
 import { loanRequest } from "../services/loanService";
 import { formatMoney } from "../utils/money";
 import { activity, relationship } from "../utils/loanReport";
+import BalanceAvatar from "./BalanceAvatar";
 import MoneyInput from "./MoneyInput";
 import "../styles/JourneyLoans.css";
 
@@ -153,7 +154,17 @@ export default function JourneyLoans({ journeyId, participants, defaultCurrency,
         {loans?.map((loan) => <details className="loan-card" key={loan.principal.id}
             ref={loan.principal.id === focusLoanId ? focusedCard : null}>
             <summary>
-                <span><strong>{relationship(loan)}</strong><small>{t(loan.remaining === 0 ? "Paid in full" : loan.principal.status)}</small></span>
+                <span><strong className="loan-participant-pair">
+                    <span className="balance-participant-label">
+                        <BalanceAvatar journeyId={journeyId} userId={loan.borrower.id} name={loan.borrower.name} tone="out" compact />
+                        {loan.borrower.name}
+                    </span>
+                    <span>{t("borrows from")}</span>
+                    <span className="balance-participant-label">
+                        <BalanceAvatar journeyId={journeyId} userId={loan.lender.id} name={loan.lender.name} tone="in" compact />
+                        {loan.lender.name}
+                    </span>
+                </strong><small>{t(loan.remaining === 0 ? "Paid in full" : loan.principal.status)}</small></span>
                 <span>{t(loan.remaining == null ? "Principal" : "Remaining loan balance")}
                     <strong>{formatMoney(loan.remaining ?? loan.principal.amount, loan.currency)}</strong>
                 </span>

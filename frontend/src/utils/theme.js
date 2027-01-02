@@ -9,7 +9,7 @@ export const themeLabels = {
 
 export function getThemePreference() {
     const preference = localStorage.getItem(storageKey);
-    return Object.hasOwn(themeLabels, preference) ? preference : "system";
+    return Object.hasOwn(themeLabels, preference) ? preference : "light";
 }
 
 function applyTheme() {

@@ -5,7 +5,7 @@ import { useJourneyLoans } from "../hooks/useJourneyLoans";
 import { loanReportSection } from "../utils/loanReport";
 import { combineLoanBalances } from "../utils/loanBalances";
 import MoneyInput from "./MoneyInput";
-import { FiArrowRight, FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
+import { FiArrowRight, FiChevronDown, FiCheckCircle, FiClock, FiMinusCircle, FiXCircle } from "react-icons/fi";
 import BalanceAvatar from "./BalanceAvatar";
 import BalanceReport from "./BalanceReport";
 import PersonBalance from "./PersonBalance";
@@ -22,6 +22,60 @@ import {
 } from "../services/settlementService";
 
 const statusIcons = { PENDING: FiClock, CONFIRMED: FiCheckCircle, REJECTED: FiXCircle, CANCELLED: FiMinusCircle };
+
+const responseActions = {
+    CONFIRMED: "Confirmed receipt",
+    REJECTED: "Rejected the payment",
+    CANCELLED: "Cancelled the payment",
+};
+
+function PaymentHistoryEvent({ journeyId, userId, name, action, date, icon: Icon, status }) {
+    return (
+        <li className="payment-history-event" data-status={status}>
+            <Icon className="payment-history-event-icon" aria-hidden="true" />
+            <div>
+                <div className="payment-history-event-description">
+                    {name && <span className="balance-participant-label">
+                        <BalanceAvatar journeyId={journeyId} userId={userId} name={name} compact />
+                        <strong>{name}</strong>
+                    </span>}
+                    <span>{t(action)}</span>
+                </div>
+                {date && <time dateTime={date}>{formatDate(date)}</time>}
+            </div>
+        </li>
+    );
+}
+
+function PaymentHistoryDetails({ payment, journeyId }) {
+    const recordedAt = payment.createdAt || payment.settledAt;
+    const responseAction = responseActions[payment.status];
+    const ResponseIcon = statusIcons[payment.status];
+    const hasResponse = responseAction && (payment.respondedAt || payment.respondedByUserName);
+    if (!recordedAt && !payment.createdByUserName && !hasResponse && !payment.rejectionReason) return null;
+
+    return (
+        <details className="payment-history-details">
+            <summary><FiChevronDown aria-hidden="true" />{t("Payment details")}</summary>
+            <ul>
+                {(recordedAt || payment.createdByUserName) && <PaymentHistoryEvent
+                    journeyId={journeyId} userId={payment.createdByUserId} name={payment.createdByUserName}
+                    action="Recorded the payment" date={recordedAt} icon={FiClock} status="RECORDED" />}
+                {hasResponse && <PaymentHistoryEvent
+                    journeyId={journeyId} userId={payment.respondedByUserId} name={payment.respondedByUserName}
+                    action={responseAction} date={payment.respondedAt} icon={ResponseIcon} status={payment.status} />}
+            </ul>
+            {payment.rejectionReason && <p className="rejection-note">{t("Reason:")}{" "}{payment.rejectionReason}</p>}
+        </details>
+    );
+}
+
+function PaymentParticipant({ journeyId, userId, name, label = name, tone }) {
+    return <strong className={`balance-participant-label balance-tone-${tone}`}>
+        <BalanceAvatar journeyId={journeyId} userId={userId} name={name} tone={tone} compact />
+        {label}
+    </strong>;
+}
 
 function PaymentStatus({ status }) {
     const Icon = statusIcons[status];
@@ -73,12 +127,10 @@ function TripBalanceModal({
     const offsets = paymentMode === "offset";
     const debts = useMemo(() => (offsets ? journeyBalance?.offsetPayments : journeyBalance?.directPayments) ?? [],
         [journeyBalance, offsets]);
-    const [currencyFilter, setCurrencyFilter] = useState("");
+    const [selectedCurrency, setCurrencyFilter] = useState("");
     const [loanPair, setLoanPair] = useState(null);
     const pairLoans = loanPair ? loans.filter((loan) => loan.currency === loanPair.currency
         && loan.borrower.id === loanPair.fromUserId && loan.lender.id === loanPair.toUserId) : loans;
-    const loanReport = loanReportSection((activeTab === "loans" ? pairLoans : loans)
-        .filter((loan) => !currencyFilter || loan.currency === currencyFilter));
     const [historyFrom, setHistoryFrom] = useState("");
     const [historyTo, setHistoryTo] = useState("");
     const [currentUser, setCurrentUser] = useState(null);
@@ -143,8 +195,11 @@ function TripBalanceModal({
     const directBalances = combineLoanBalances(journeyBalance?.directPayments ?? [], loans);
     const displayDebts = offsets ? debts : directBalances;
     const currencyOptions = [...new Set(
-        (activeTab === "history" ? settlements : [...directBalances, ...(journeyBalance?.offsetPayments ?? [])]).map((item) => item.currency)
+        (activeTab === "history" ? settlements : [...displayDebts, ...loans]).map((item) => item.currency)
     )].sort();
+    const currencyFilter = currencyOptions.length > 1 && currencyOptions.includes(selectedCurrency) ? selectedCurrency : "";
+    const loanReport = loanReportSection((activeTab === "loans" ? pairLoans : loans)
+        .filter((loan) => !currencyFilter || loan.currency === currencyFilter));
     const visibleDebts = displayDebts.filter((debt) => !currencyFilter || debt.currency === currencyFilter);
     const visibleHistory = settlements.filter((item) => {
         const date = (item.createdAt || item.settledAt || "").slice(0, 10);
@@ -360,12 +415,12 @@ function TripBalanceModal({
                                 <label><span>{t("To")}</span><input type="date" value={historyTo} min={historyFrom || undefined}
                                     onChange={(event) => setHistoryTo(event.target.value)} /></label>
                             </div>}
-                            <label className="balance-currency-filter"><span>{t("Currency")}</span>
+                            {currencyOptions.length > 1 && <label className="balance-currency-filter"><span>{t("Currency")}</span>
                                 <select value={currencyFilter} onChange={(event) => setCurrencyFilter(event.target.value)}>
                                     <option value="">{t("All currencies")}</option>
                                     {currencyOptions.map((currency) => <option key={currency}>{currency}</option>)}
                                 </select>
-                            </label>
+                            </label>}
                         </div>
                     )}
                     {activeTab === "balance" && !balanceLoading && !balanceError && (
@@ -515,24 +570,25 @@ function TripBalanceModal({
                                                 <div className="payment-history-route">
                                                     {item.status === "PENDING" && currentUserId === item.toUserId ? (
                                                         <>
-                                                            <strong className="balance-tone-out">{item.fromUserName}</strong>
+                                                            <PaymentParticipant journeyId={journeyId} userId={item.fromUserId} name={item.fromUserName} tone="out" />
                                                             <span>{t("says they paid you")}</span>
+                                                            <BalanceAvatar journeyId={journeyId} userId={item.toUserId} name={item.toUserName} tone="in" compact />
                                                             <PaymentAmount amount={item.amount} currency={item.currency} tone={paymentTone} />
                                                         </>
                                                     ) : item.status === "PENDING" && currentUserId === item.fromUserId ? (
                                                         <>
-                                                            <span><strong className="balance-tone-out">{t("You")}</strong>{" "}{t("reported")}</span>
+                                                            <span><PaymentParticipant journeyId={journeyId} userId={item.fromUserId} name={item.fromUserName} label={t("You")} tone="out" />{" "}{t("reported")}</span>
                                                             <PaymentAmount amount={item.amount} currency={item.currency} tone={paymentTone} />
                                                             <span>{t("paid to")}</span>
-                                                            <strong className="balance-tone-in">{item.toUserName}</strong>
+                                                            <PaymentParticipant journeyId={journeyId} userId={item.toUserId} name={item.toUserName} tone="in" />
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <strong className="balance-tone-out">{item.fromUserName}</strong>
+                                                            <PaymentParticipant journeyId={journeyId} userId={item.fromUserId} name={item.fromUserName} tone="out" />
                                                             <span>{item.status === "CONFIRMED" ? t("paid") : t("reported a payment of")}</span>
                                                             <PaymentAmount amount={item.amount} currency={item.currency} tone={paymentTone} />
                                                             <span>{t("to")}</span>
-                                                            <strong className="balance-tone-in">{item.toUserName}</strong>
+                                                            <PaymentParticipant journeyId={journeyId} userId={item.toUserId} name={item.toUserName} tone="in" />
                                                         </>
                                                     )}
                                                 </div>
@@ -552,10 +608,6 @@ function TripBalanceModal({
                                                         </div>
                                                     </div>
                                                 )}
-                                                <div className="payment-history-meta">
-                                                    <span>{t("Recorded")}{" "}{formatDate(item.createdAt || item.settledAt)}</span>
-                                                    {item.respondedAt && <span>{t("Updated")}{" "}{formatDate(item.respondedAt)}</span>}
-                                                </div>
                                                 {item.debtPath?.length > 2 && paymentAllocation(item.debtPath,
                                                     item.debtPath.map((id) => {
                                                         const member = participants.find((person) => person.userId === id);
@@ -564,7 +616,7 @@ function TripBalanceModal({
                                                             || t("Former participant");
                                                     }), item.amount, item.currency)}
                                                 {item.note && <p className="payment-note">{t("Note:")}{" "}{item.note}</p>}
-                                                {item.rejectionReason && <p className="rejection-note">{t("Reason:")}{" "}{item.rejectionReason}</p>}
+                                                <PaymentHistoryDetails payment={item} journeyId={journeyId} />
 
                                                 {item.status === "PENDING" && (currentUserId === item.fromUserId || currentUserId === item.toUserId) && (
                                                     <div className="payment-history-actions">

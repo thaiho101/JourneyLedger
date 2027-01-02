@@ -349,7 +349,6 @@
 }
 
 .payment-history-topline,
-.payment-history-meta,
 .payment-history-actions {
     display: flex;
     align-items: center;
@@ -360,8 +359,7 @@
     justify-content: space-between;
 }
 
-.payment-history-topline small,
-.payment-history-meta {
+.payment-history-topline small {
     color: #64748b;
 }
 
@@ -405,11 +403,6 @@
 
 .payment-history-route strong {
     color: #0f172a;
-}
-
-.payment-history-meta {
-    flex-wrap: wrap;
-    font-size: 13px;
 }
 
 .payment-note,
@@ -2399,19 +2392,18 @@ tbody tr:nth-child(even) {
     min-height: 44px;
     margin: 0;
     padding: 0.55rem 0.7rem;
-    border: 1px solid #a9cce5;
+    border: 1px solid var(--balance-control-border, #1686e8);
     border-radius: 10px;
-    background-color: #f3f9ff;
-    color: #113b5c;
+    background-color: transparent;
+    color: var(--balance-control-text, #135d99);
     font-family: inherit;
     font-size: 16px;
-    color-scheme: light;
 }
 
 .balance-report-filters label > select {
     padding-inline-end: 2rem;
-    background-image: linear-gradient(45deg, transparent 50%, #216398 50%),
-        linear-gradient(135deg, #216398 50%, transparent 50%);
+    background-image: linear-gradient(45deg, transparent 50%, var(--balance-control-text, #135d99) 50%),
+        linear-gradient(135deg, var(--balance-control-text, #135d99) 50%, transparent 50%);
     background-position: right 16px center, right 11px center;
     background-size: 5px 5px;
     background-repeat: no-repeat;
@@ -2421,7 +2413,6 @@ tbody tr:nth-child(even) {
     border-color: #1677d2;
     outline: 2px solid #1677d2;
     outline-offset: 2px;
-    background-color: #fff;
 }
 
 .balance-report-filters > .balance-currency-filter {
@@ -2443,9 +2434,20 @@ tbody tr:nth-child(even) {
         flex: 0 0 100%;
     }
 
+    .balance-history-date-filters {
+        gap: .6rem;
+    }
+
     .balance-history-date-filters label {
         display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: .4rem;
+    }
+
+    @media (max-width: 390px) {
+        .balance-history-date-filters label {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
 
     .balance-history-date-filters label > input {
@@ -2906,4 +2908,93 @@ tbody tr:nth-child(even) {
         height: 42px;
         font-size: 16px;
     }
+}
+
+.balance-participant-label,
+.loan-participant-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.loan-participant-pair { flex-wrap: wrap; }
+
+.balance-participant-label .debt-avatar-compact {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+}
+
+.payment-history-details summary {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 44px;
+    color: var(--balance-control-text, #135d99);
+    cursor: pointer;
+    font-weight: 650;
+    list-style: none;
+}
+
+.payment-history-details summary::-webkit-details-marker { display: none; }
+.payment-history-details[open] summary svg { transform: rotate(180deg); }
+
+.payment-history-details ul {
+    display: grid;
+    gap: .55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.payment-history-event {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    align-items: start;
+    gap: .5rem;
+    overflow-wrap: anywhere;
+}
+
+.payment-history-event-icon { margin-top: .25rem; }
+.payment-history-event[data-status="RECORDED"] .payment-history-event-icon { color: var(--payment-event-recorded, #a65308); }
+.payment-history-event[data-status="CONFIRMED"] .payment-history-event-icon { color: var(--payment-event-confirmed, #18794e); }
+.payment-history-event[data-status="CANCELLED"] .payment-history-event-icon {
+    color: var(--payment-event-cancelled, #475569);
+}
+.payment-history-event[data-status="REJECTED"] .payment-history-event-icon {
+    color: var(--payment-event-negative, #b42332);
+}
+
+.payment-history-event-description {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+}
+
+.payment-history-details time {
+    display: block;
+    margin-top: .125rem;
+    color: var(--dark-muted, #526779);
+}
+
+.settlement-balance-modal :is(.payment-history-heading button, .loan-heading button) {
+    min-height: 44px;
+    padding: .4rem .85rem;
+    border: 1px solid var(--balance-control-border, #1686e8);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--balance-control-text, #135d99);
+    font-weight: 650;
+}
+
+@media (max-width: 768px) {
+    .balance-report-filters label > :is(select, input),
+    .settlement-balance-modal :is(.payment-history-heading button, .loan-heading button) {
+        padding-block: .2rem;
+    }
+
 }
