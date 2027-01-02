@@ -99,19 +99,19 @@
 }
 
 .loan-card summary small,
-.loan-card summary span:last-child strong {
+.loan-card summary > span:last-child strong {
     display: block;
 }
 
-.loan-card summary span:last-child {
+.loan-card summary > span:last-child {
     text-align: right;
 }
 
-.loan-card summary span:first-child strong {
+.loan-card summary > span:first-child strong {
     overflow-wrap: anywhere;
 }
 
-.loan-card summary span:last-child strong {
+.loan-card summary > span:last-child strong {
     color: #0047ff;
 }
 

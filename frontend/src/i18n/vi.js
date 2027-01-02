@@ -118,6 +118,11 @@ export default {
     "Debt reduced by an offset payment of {amount}": "Công nợ giảm {amount} nhờ thanh toán bù trừ",
 
     "Payment details": "Chi tiết khoản tiền",
+    "Recorded the payment": "Ghi nhận đã trả",
+    "Confirmed receipt": "Xác nhận đã nhận tiền",
+    "Rejected the payment": "Từ chối thanh toán",
+    "Cancelled the payment": "Hủy thanh toán",
+    "borrows from": "vay từ",
     "Above 0, {person} is owed money. Below 0, {person} owes money. Each dot marks an activity.": "Trên 0, {person} sẽ nhận tiền. Dưới 0, {person} còn phải trả. Mỗi chấm là một giao dịch hoặc lần trả tiền.",
     "Direct balances with {person}, before group simplification.": "Công nợ trực tiếp với {person}, trước khi bù trừ cả nhóm.",
     "{payer} repaid {recipient} {amount}": "{payer} đã trả lại {recipient} {amount}",

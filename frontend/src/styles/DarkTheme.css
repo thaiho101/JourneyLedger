@@ -125,3 +125,22 @@
         }
     }
 }
+
+[data-theme="dark"] .settlement-balance-modal {
+    --balance-control-border: #72addb;
+    --balance-control-text: #a6d7ff;
+    --payment-event-recorded: #ffbd69;
+    --payment-event-confirmed: #8ee2ad;
+    --payment-event-cancelled: #b4bdcb;
+    --payment-event-negative: #ffa1ad;
+}
+
+[data-theme="dark"] .settlement-balance-modal .balance-report-filters label > span {
+    color: var(--dark-muted);
+}
+
+[data-theme="dark"] .settlement-balance-modal .balance-report-filters label > :is(select, input) {
+    background-color: transparent;
+    border-color: var(--balance-control-border);
+    color: var(--balance-control-text);
+}
